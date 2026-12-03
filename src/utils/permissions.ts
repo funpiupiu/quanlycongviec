@@ -149,7 +149,7 @@ export function canDeleteMember(user: Member | null, target: Member): boolean {
 
 export function getAssignableRoles(user: Member | null): AccessRole[] {
   if (!user) return [];
-  if (user.accessRole === 'admin') return ['admin', 'manager', 'member', 'viewer'];
+  if (user.accessRole === 'admin') return ['manager', 'member', 'viewer'];
   if (user.accessRole === 'manager') return ['member', 'viewer'];
   return [];
 }

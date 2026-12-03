@@ -282,7 +282,7 @@ export function AuthScreen() {
                     onChange={(e) => setRegAccessRole(e.target.value as AccessRole)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
-                    {ACCESS_ROLE_ORDER.map((r) => (
+                    {ACCESS_ROLE_ORDER.filter((r) => r !== 'admin').map((r) => (
                       <option key={r} value={r}>
                         {ACCESS_ROLE_META[r].label}
                       </option>
@@ -376,11 +376,11 @@ export function AuthScreen() {
                 lưu vào cơ sở dữ liệu chung và hiển thị ngay theo thời gian thực.
               </p>
               <p>
-                • Tài khoản đăng ký đầu tiên của hệ thống tự động nhận quyền{' '}
-                <strong className="text-indigo-600 dark:text-indigo-400">
-                  Quản trị viên (Admin)
+                • Hệ thống chỉ có duy nhất{' '}
+                <strong className="text-rose-600 dark:text-rose-400">
+                  1 Quản trị viên (Admin)
                 </strong>
-                .
+                ; các tài khoản đăng ký mới không thể tự chọn quyền Quản trị viên.
               </p>
             </div>
 

@@ -584,6 +584,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Mật khẩu cần tối thiểu 6 ký tự.' };
       }
 
+      const safeRole: AccessRole =
+        input.accessRole === 'admin' ? 'member' : input.accessRole;
+
       const { data: signUpData, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password: input.password,
@@ -591,7 +594,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           data: {
             name: cleanName,
             role: input.role.trim() || 'Thành viên',
-            access_role: input.accessRole,
+            access_role: safeRole,
             color: input.color,
           },
         },
@@ -1307,9 +1310,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const nextRole =
         patch.role !== undefined ? patch.role.trim() || 'Thành viên' : target.role;
       const nextAccessRole =
-        patch.accessRole && allowedRoles.includes(patch.accessRole)
-          ? patch.accessRole
-          : target.accessRole;
+        target.accessRole === 'admin'
+          ? 'admin'
+          : patch.accessRole &&
+              patch.accessRole !== 'admin' &&
+              allowedRoles.includes(patch.accessRole)
+            ? patch.accessRole
+            : target.accessRole;
       const nextColor = patch.color ?? target.color;
       const nextInitials = getInitials(nextName);
 

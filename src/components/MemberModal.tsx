@@ -122,18 +122,24 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
               <Shield className="h-3.5 w-3.5 text-indigo-500" />
               Cấp độ phân quyền
             </label>
-            <select
-              value={accessRole}
-              disabled={assignableRoles.length === 0}
-              onChange={(e) => setAccessRole(e.target.value as AccessRole)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            >
-              {(assignableRoles.length > 0 ? assignableRoles : [accessRole]).map((r) => (
-                <option key={r} value={r}>
-                  {ACCESS_ROLE_META[r].label}
-                </option>
-              ))}
-            </select>
+            {member.accessRole === 'admin' ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                Quản trị viên (Duy nhất — không thể thay đổi)
+              </div>
+            ) : (
+              <select
+                value={accessRole}
+                disabled={assignableRoles.length === 0}
+                onChange={(e) => setAccessRole(e.target.value as AccessRole)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                {(assignableRoles.length > 0 ? assignableRoles : [accessRole]).map((r) => (
+                  <option key={r} value={r}>
+                    {ACCESS_ROLE_META[r].label}
+                  </option>
+                ))}
+              </select>
+            )}
             <p className="mt-1 text-[11px] text-slate-400">
               {ACCESS_ROLE_META[accessRole].description}
             </p>
