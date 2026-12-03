@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Copy, FileText, Loader2, Printer, Sparkles, X } from 'lucide-react';
+import { Code, Copy, Eye, FileText, Loader2, Printer, Sparkles, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { aiSummarizeReport } from '../lib/ai';
+import { MarkdownPreview } from './MarkdownPreview';
 import {
   addDays,
   formatDateVN,
@@ -33,6 +34,7 @@ export function QuickReportModal({ onClose }: QuickReportModalProps) {
   const [projectId, setProjectId] = useState<string>(selectedProjectId ?? 'all');
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [showRawMd, setShowRawMd] = useState(false);
 
   const todayISO = toISODate(new Date());
   const weekEndISO = toISODate(addDays(new Date(), 7));
@@ -220,13 +222,32 @@ export function QuickReportModal({ onClose }: QuickReportModalProps) {
           {canUseAI(currentUser) && (
             <div className="ml-auto flex items-center gap-1.5">
               {aiSummary && (
-                <button
-                  type="button"
-                  onClick={() => setAiSummary(null)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                >
-                  Xem bản gốc
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowRawMd((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                  >
+                    {showRawMd ? (
+                      <>
+                        <Eye className="h-3.5 w-3.5" />
+                        Xem đẹp
+                      </>
+                    ) : (
+                      <>
+                        <Code className="h-3.5 w-3.5" />
+                        Xem .md gốc
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAiSummary(null)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                  >
+                    Xem bản gốc
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -282,9 +303,15 @@ export function QuickReportModal({ onClose }: QuickReportModalProps) {
             </div>
           </div>
 
-          <pre className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
-            {displayedReport}
-          </pre>
+          {aiSummary && !showRawMd ? (
+            <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/70">
+              <MarkdownPreview content={aiSummary} />
+            </div>
+          ) : (
+            <pre className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+              {displayedReport}
+            </pre>
+          )}
         </div>
 
         {/* Footer */}

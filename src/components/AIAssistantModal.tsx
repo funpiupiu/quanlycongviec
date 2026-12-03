@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   CalendarCheck,
+  Code,
   Copy,
+  Eye,
   Loader2,
   MessageSquare,
   Plus,
@@ -12,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { MarkdownPreview } from './MarkdownPreview';
 import {
   AICallError,
   aiAskWorkspace,
@@ -64,6 +67,7 @@ export function AIAssistantModal({ onClose }: AIAssistantModalProps) {
   // Tab 3: Ask workspace
   const [question, setQuestion] = useState('');
   const [answerText, setAnswerText] = useState('');
+  const [showRawMd, setShowRawMd] = useState(false);
 
   const todayISO = toISODate(new Date());
 
@@ -483,7 +487,24 @@ export function AIAssistantModal({ onClose }: AIAssistantModalProps) {
 
               {planText && (
                 <div className="space-y-2">
-                  <div className="flex justify-end">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowRawMd((prev) => !prev)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      {showRawMd ? (
+                        <>
+                          <Eye className="h-3 w-3" />
+                          Xem đẹp
+                        </>
+                      ) : (
+                        <>
+                          <Code className="h-3 w-3" />
+                          Xem .md gốc
+                        </>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleCopy(planText)}
@@ -493,9 +514,15 @@ export function AIAssistantModal({ onClose }: AIAssistantModalProps) {
                       Sao chép
                     </button>
                   </div>
-                  <pre className="max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
-                    {planText}
-                  </pre>
+                  {showRawMd ? (
+                    <pre className="max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+                      {planText}
+                    </pre>
+                  ) : (
+                    <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/70">
+                      <MarkdownPreview content={planText} />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -549,7 +576,24 @@ export function AIAssistantModal({ onClose }: AIAssistantModalProps) {
 
               {answerText && (
                 <div className="space-y-2">
-                  <div className="flex justify-end">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowRawMd((prev) => !prev)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      {showRawMd ? (
+                        <>
+                          <Eye className="h-3 w-3" />
+                          Xem đẹp
+                        </>
+                      ) : (
+                        <>
+                          <Code className="h-3 w-3" />
+                          Xem .md gốc
+                        </>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleCopy(answerText)}
@@ -559,9 +603,15 @@ export function AIAssistantModal({ onClose }: AIAssistantModalProps) {
                       Sao chép
                     </button>
                   </div>
-                  <pre className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
-                    {answerText}
-                  </pre>
+                  {showRawMd ? (
+                    <pre className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+                      {answerText}
+                    </pre>
+                  ) : (
+                    <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/70">
+                      <MarkdownPreview content={answerText} />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
