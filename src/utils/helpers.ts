@@ -1,0 +1,176 @@
+import type { TaskPriority, TaskStatus } from '../types/task';
+
+export const STATUS_ORDER: TaskStatus[] = ['todo', 'in_progress', 'review', 'done'];
+
+export const STATUS_META: Record<
+  TaskStatus,
+  {
+    label: string;
+    dotColor: string;
+    badgeBg: string;
+    badgeText: string;
+    barColor: string;
+    borderTop: string;
+  }
+> = {
+  todo: {
+    label: 'Cần làm',
+    dotColor: 'bg-slate-400',
+    badgeBg: 'bg-slate-100 dark:bg-slate-800',
+    badgeText: 'text-slate-700 dark:text-slate-300',
+    barColor: 'bg-slate-400',
+    borderTop: 'border-t-slate-400',
+  },
+  in_progress: {
+    label: 'Đang làm',
+    dotColor: 'bg-blue-500',
+    badgeBg: 'bg-blue-50 dark:bg-blue-950/60',
+    badgeText: 'text-blue-700 dark:text-blue-300',
+    barColor: 'bg-blue-500',
+    borderTop: 'border-t-blue-500',
+  },
+  review: {
+    label: 'Chờ duyệt',
+    dotColor: 'bg-amber-500',
+    badgeBg: 'bg-amber-50 dark:bg-amber-950/60',
+    badgeText: 'text-amber-700 dark:text-amber-300',
+    barColor: 'bg-amber-500',
+    borderTop: 'border-t-amber-500',
+  },
+  done: {
+    label: 'Hoàn thành',
+    dotColor: 'bg-emerald-500',
+    badgeBg: 'bg-emerald-50 dark:bg-emerald-950/60',
+    badgeText: 'text-emerald-700 dark:text-emerald-300',
+    barColor: 'bg-emerald-500',
+    borderTop: 'border-t-emerald-500',
+  },
+};
+
+export const PRIORITY_ORDER: TaskPriority[] = ['urgent', 'high', 'medium', 'low'];
+
+export const PRIORITY_META: Record<
+  TaskPriority,
+  {
+    label: string;
+    weight: number;
+    badgeClass: string;
+    dotClass: string;
+    barColor: string;
+  }
+> = {
+  urgent: {
+    label: 'Khẩn cấp',
+    weight: 4,
+    badgeClass:
+      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
+    dotClass: 'bg-rose-500',
+    barColor: 'bg-rose-500',
+  },
+  high: {
+    label: 'Cao',
+    weight: 3,
+    badgeClass:
+      'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800/60',
+    dotClass: 'bg-orange-500',
+    barColor: 'bg-orange-500',
+  },
+  medium: {
+    label: 'Trung bình',
+    weight: 2,
+    badgeClass:
+      'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60',
+    dotClass: 'bg-sky-500',
+    barColor: 'bg-sky-500',
+  },
+  low: {
+    label: 'Thấp',
+    weight: 1,
+    badgeClass:
+      'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    dotClass: 'bg-slate-400',
+    barColor: 'bg-slate-400',
+  },
+};
+
+export const PROJECT_COLORS = [
+  '#6366f1', // Indigo
+  '#10b981', // Emerald
+  '#f59e0b', // Amber
+  '#ec4899', // Pink
+  '#06b6d4', // Cyan
+  '#8b5cf6', // Violet
+  '#ef4444', // Red
+  '#3b82f6', // Blue
+];
+
+export const SUGGESTED_TAGS = [
+  'Frontend',
+  'Backend',
+  'UI/UX',
+  'Nội dung',
+  'Khẩn cấp',
+  'Họp',
+  'Tối ưu',
+  'Tài liệu',
+];
+
+export function generateId(prefix = 'id'): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  const time = Date.now().toString(36);
+  return `${prefix}_${time}_${rand}`;
+}
+
+export function toISODate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function addDays(base: Date, days: number): Date {
+  const copy = new Date(base);
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+
+export function formatDateVN(isoDate: string | null): string {
+  if (!isoDate) return 'Chưa đặt hạn';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const [year, month, day] = parts;
+  const todayStr = toISODate(new Date());
+  const tomorrowStr = toISODate(addDays(new Date(), 1));
+  const yesterdayStr = toISODate(addDays(new Date(), -1));
+
+  if (isoDate === todayStr) return 'Hôm nay';
+  if (isoDate === tomorrowStr) return 'Ngày mai';
+  if (isoDate === yesterdayStr) return 'Hôm qua';
+
+  return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+}
+
+export function formatRelativeTime(isoTimestamp: string): string {
+  const diffMs = Date.now() - new Date(isoTimestamp).getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'Vừa xong';
+  if (mins < 60) return `${mins} phút trước`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} ngày trước`;
+  return new Date(isoTimestamp).toLocaleDateString('vi-VN');
+}
+
+export function isOverdue(dueDate: string | null, status: TaskStatus): boolean {
+  if (!dueDate || status === 'done') return false;
+  const todayStr = toISODate(new Date());
+  return dueDate < todayStr;
+}
+
+export function isDueSoon(dueDate: string | null, status: TaskStatus): boolean {
+  if (!dueDate || status === 'done') return false;
+  const todayStr = toISODate(new Date());
+  const soonStr = toISODate(addDays(new Date(), 3));
+  return dueDate >= todayStr && dueDate <= soonStr;
+}

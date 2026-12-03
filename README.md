@@ -1,0 +1,72 @@
+# QLCV Pro — Web App Quản Lý Công Việc
+
+Ứng dụng web quản lý công việc hiện đại bằng tiếng Việt, được thiết kế lấy cảm hứng từ các dự án mã nguồn mở nổi bật trên GitHub như **Plane** (`makeplane/plane`), **Planka** (`planka-app/planka`), **Vikunja** (`go-vikunja/vikunja`) và **Taskflow** (`Yunusisback/taskflow`).
+
+## Tính năng nổi bật
+
+- **4 chế độ xem linh hoạt**:
+  - **Tổng quan (Dashboard)**: Thẻ KPI (Tổng công việc, Đang thực hiện, Hoàn thành, Quá hạn), biểu đồ vòng tròn tiến độ, phân bổ theo trạng thái & độ ưu tiên, danh sách việc sắp đến hạn và nhật ký hoạt động.
+  - **Bảng Kanban**: Kéo thả mượt mà giữa 4 cột (`Cần làm`, `Đang làm`, `Chờ duyệt`, `Hoàn thành`) với `@dnd-kit`, thanh tiến độ việc con (subtasks), nhãn ưu tiên, hạn chót và menu chuyển nhanh trên di động.
+  - **Danh sách (List View)**: Bảng chi tiết có sắp xếp theo tiêu đề, trạng thái, độ ưu tiên, hạn chót; đánh dấu hoàn thành nhanh.
+  - **Lịch biểu (Calendar View)**: Lịch tháng tiếng Việt (T2 – CN), hiển thị công việc theo ngày hết hạn và cho phép tạo nhanh công việc trực tiếp trên từng ngày.
+- **Quản lý đa dự án & Thành viên**: Tạo/sửa/xóa dự án với màu nhận diện riêng, lọc theo từng dự án hoặc xem tất cả.
+- **Chi tiết công việc phong phú**: Subtasks có thanh tiến độ, bình luận, gắn nhiều nhãn (tags), ước tính giờ làm, hạn chót.
+- **Tìm kiếm & Bộ lọc thông minh**: Tìm kiếm tức thì (`Ctrl+K`), lọc theo độ ưu tiên, trạng thái, thành viên, nhãn và công việc quá hạn.
+- **Lưu trữ & Sao lưu**: Tự động lưu vào `localStorage`, hỗ trợ **Xuất / Nhập file JSON** và khôi phục dữ liệu mẫu.
+- **Giao diện Sáng / Tối (Light & Dark Mode)** + phím tắt tiện lợi (`Ctrl+K` tìm kiếm, `N` tạo việc mới, `Esc` đóng hộp thoại).
+
+## Công nghệ sử dụng
+
+- **React 19** + **TypeScript**
+- **Vite 6**
+- **Tailwind CSS v4** (`@tailwindcss/vite`)
+- **@dnd-kit/core** & **@dnd-kit/sortable** (kéo thả Kanban)
+- **Lucide React** (hệ thống icon)
+
+## Cấu trúc thư mục
+
+```text
+quanlycongviec/
+├── index.html
+├── package.json
+├── vite.config.ts
+└── src/
+    ├── components/
+    │   ├── CalendarView.tsx
+    │   ├── DashboardView.tsx
+    │   ├── FilterBar.tsx
+    │   ├── Header.tsx
+    │   ├── KanbanCard.tsx
+    │   ├── KanbanView.tsx
+    │   ├── ListView.tsx
+    │   ├── ProjectModal.tsx
+    │   ├── Sidebar.tsx
+    │   ├── TaskModal.tsx
+    │   └── ToastContainer.tsx
+    ├── context/
+    │   └── AppContext.tsx
+    ├── data/
+    │   └── seedData.ts
+    ├── types/
+    │   └── task.ts
+    ├── utils/
+    │   └── helpers.ts
+    ├── App.tsx
+    ├── index.css
+    └── main.tsx
+```
+
+## Hướng dẫn chạy ứng dụng
+
+Mở terminal tại thư mục `quanlycongviec` và chạy:
+
+```bash
+npm install
+npm run dev
+```
+
+Build bản production:
+
+```bash
+npm run build
+```
