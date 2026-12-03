@@ -4,6 +4,10 @@ export function isAdmin(user: Member | null): boolean {
   return user?.accessRole === 'admin';
 }
 
+export function canUseAI(user: Member | null): boolean {
+  return isAdmin(user);
+}
+
 export function isProjectOwner(user: Member | null, project?: Project | null): boolean {
   return Boolean(user && project && project.ownerId === user.id);
 }

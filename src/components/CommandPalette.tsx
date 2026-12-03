@@ -14,6 +14,7 @@ import {
   Moon,
   Plus,
   Search,
+  Sparkles,
   Sun,
   Timer,
   User,
@@ -25,7 +26,7 @@ import { useApp } from '../context/AppContext';
 import { usePomodoro } from '../context/PomodoroContext';
 import type { Task } from '../types/task';
 import { exportTasksToCSV, STATUS_META } from '../utils/helpers';
-import { canCreateTask, canExportData } from '../utils/permissions';
+import { canCreateTask, canExportData, canUseAI } from '../utils/permissions';
 
 interface CommandPaletteProps {
   onClose: () => void;
@@ -34,6 +35,7 @@ interface CommandPaletteProps {
   onOpenProfile: () => void;
   onOpenReport: () => void;
   onOpenDailyReview: () => void;
+  onOpenAI: () => void;
 }
 
 interface PaletteItem {
@@ -52,6 +54,7 @@ export function CommandPalette({
   onOpenProfile,
   onOpenReport,
   onOpenDailyReview,
+  onOpenAI,
 }: CommandPaletteProps) {
   const {
     tasks,
@@ -118,6 +121,21 @@ export function CommandPalette({
           onClose();
         },
       },
+      ...(canUseAI(currentUser)
+        ? [
+            {
+              id: 'act_ai_assistant',
+              group: 'Hành động nhanh',
+              label: 'Mở Trợ lý AI (Chỉ Quản trị viên)',
+              subtitle: 'Tạo việc tự nhiên • Kế hoạch hôm nay • Hỏi-đáp dự án',
+              icon: <Sparkles className="h-4 w-4 text-violet-500" />,
+              onRun: () => {
+                onClose();
+                onOpenAI();
+              },
+            },
+          ]
+        : []),
       {
         id: 'act_pomodoro',
         group: 'Hành động nhanh',
@@ -378,6 +396,7 @@ export function CommandPalette({
     onOpenProfile,
     onOpenReport,
     onOpenDailyReview,
+    onOpenAI,
     openPomodoro,
   ]);
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
+import { AIAssistantModal } from './components/AIAssistantModal';
 import { CalendarView } from './components/CalendarView';
 import { CommandPalette } from './components/CommandPalette';
 import { DailyReviewModal } from './components/DailyReviewModal';
@@ -22,7 +23,7 @@ import { ToastContainer } from './components/ToastContainer';
 import { AppProvider, useApp } from './context/AppContext';
 import { PomodoroProvider, usePomodoro } from './context/PomodoroContext';
 import type { Member, Project, Task, TaskStatus } from './types/task';
-import { canCreateTask } from './utils/permissions';
+import { canCreateTask, canUseAI } from './utils/permissions';
 
 interface TaskModalState {
   open: boolean;
@@ -53,6 +54,7 @@ function WorkspaceShell() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [dailyReviewOpen, setDailyReviewOpen] = useState(false);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
 
   // Sync live task if modal is open and comments/subtasks/timer change
   const activeModalTask = taskModal.task
@@ -81,6 +83,7 @@ function WorkspaceShell() {
         setProfileModalOpen(false);
         setReportModalOpen(false);
         setDailyReviewOpen(false);
+        setAiModalOpen(false);
         closePomodoro();
         setTaskModal({ open: false });
         setProjectModal({ open: false });
@@ -101,6 +104,7 @@ function WorkspaceShell() {
         !profileModalOpen &&
         !reportModalOpen &&
         !dailyReviewOpen &&
+        !aiModalOpen &&
         !pomodoroOpen
       ) {
         e.preventDefault();
@@ -119,6 +123,7 @@ function WorkspaceShell() {
     profileModalOpen,
     reportModalOpen,
     dailyReviewOpen,
+    aiModalOpen,
     pomodoroOpen,
     closePomodoro,
   ]);
@@ -160,6 +165,7 @@ function WorkspaceShell() {
           onEditProject={(project) => setProjectModal({ open: true, project })}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenReport={() => setReportModalOpen(true)}
+          onOpenAI={() => setAiModalOpen(true)}
           onSelectTask={(task) => setTaskModal({ open: true, task })}
         />
 
@@ -228,7 +234,12 @@ function WorkspaceShell() {
           onOpenProfile={() => setProfileModalOpen(true)}
           onOpenReport={() => setReportModalOpen(true)}
           onOpenDailyReview={() => setDailyReviewOpen(true)}
+          onOpenAI={() => setAiModalOpen(true)}
         />
+      )}
+
+      {aiModalOpen && canUseAI(currentUser) && (
+        <AIAssistantModal onClose={() => setAiModalOpen(false)} />
       )}
 
       {dailyReviewOpen && (

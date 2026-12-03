@@ -11,6 +11,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Sparkles,
   Timer,
   Upload,
   Users,
@@ -25,6 +26,7 @@ import {
   canEditProject,
   canExportData,
   canImportOrResetData,
+  canUseAI,
 } from '../utils/permissions';
 import { NotificationCenter } from './NotificationCenter';
 
@@ -34,6 +36,7 @@ interface HeaderProps {
   onEditProject: (project: Project) => void;
   onOpenCommandPalette: () => void;
   onOpenReport: () => void;
+  onOpenAI: () => void;
   onSelectTask: (task: Task) => void;
 }
 
@@ -53,6 +56,7 @@ export function Header({
   onEditProject,
   onOpenCommandPalette,
   onOpenReport,
+  onOpenAI,
   onSelectTask,
 }: HeaderProps) {
   const {
@@ -279,6 +283,18 @@ export function Header({
         </button>
 
         <NotificationCenter onSelectTask={onSelectTask} />
+
+        {canUseAI(currentUser) && (
+          <button
+            type="button"
+            onClick={onOpenAI}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-2.5 py-2 text-xs font-semibold text-violet-700 transition-colors hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
+            title="Trợ lý AI (Chỉ Quản trị viên)"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+            <span className="hidden md:inline">Trợ lý AI</span>
+          </button>
+        )}
 
         <button
           type="button"

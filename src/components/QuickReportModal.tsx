@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Copy, FileText, Printer, X } from 'lucide-react';
+import { Copy, FileText, Loader2, Printer, Sparkles, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { aiSummarizeReport } from '../lib/ai';
 import {
   addDays,
   formatDateVN,
@@ -8,6 +9,7 @@ import {
   isOverdue,
   toISODate,
 } from '../utils/helpers';
+import { canUseAI } from '../utils/permissions';
 
 interface QuickReportModalProps {
   onClose: () => void;
@@ -29,6 +31,8 @@ export function QuickReportModal({ onClose }: QuickReportModalProps) {
   const [range, setRange] = useState<ReportRange>('today');
   const [scope, setScope] = useState<ReportScope>('team');
   const [projectId, setProjectId] = useState<string>(selectedProjectId ?? 'all');
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
 
   const todayISO = toISODate(new Date());
   const weekEndISO = toISODate(addDays(new Date(), 7));
@@ -133,9 +137,26 @@ export function QuickReportModal({ onClose }: QuickReportModalProps) {
     members,
   ]);
 
+  const displayedReport = aiSummary ?? reportText;
+
+  const handleSummarizeAI = async () => {
+    if (aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await aiSummarizeReport(reportText);
+      setAiSummary(res.text);
+      notify('AI đã tóm tắt báo cáo chuyên nghiệp');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể gọi AI.';
+      notify(msg, 'error');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(reportText);
+      await navigator.clipboard.writeText(displayedReport);
       notify('Đã sao chép báo cáo! Bạn có thể dán ngay vào Zalo hoặc Email.');
     } catch {
       notify('Không thể tự động sao chép, hãy bôi đen và Ctrl+C.', 'info');
@@ -195,6 +216,33 @@ export function QuickReportModal({ onClose }: QuickReportModalProps) {
               </option>
             ))}
           </select>
+
+          {canUseAI(currentUser) && (
+            <div className="ml-auto flex items-center gap-1.5">
+              {aiSummary && (
+                <button
+                  type="button"
+                  onClick={() => setAiSummary(null)}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                >
+                  Xem bản gốc
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={aiLoading}
+                onClick={() => void handleSummarizeAI()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+              >
+                {aiLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                AI tóm tắt chuyên nghiệp
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Body */}
@@ -235,7 +283,7 @@ export function QuickReportModal({ onClose }: QuickReportModalProps) {
           </div>
 
           <pre className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
-            {reportText}
+            {displayedReport}
           </pre>
         </div>
 

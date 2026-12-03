@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   CheckSquare,
   Copy,
+  Loader2,
   Lock,
   MessageSquare,
   Pause,
@@ -9,6 +10,7 @@ import {
   Plus,
   Repeat,
   Send,
+  Sparkles,
   Square,
   Tag,
   Timer,
@@ -16,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { aiBreakdownSubtasks } from '../lib/ai';
 import type {
   Subtask,
   Task,
@@ -45,6 +48,7 @@ import {
   canCreateTaskInProject,
   canDeleteTask,
   canEditTask,
+  canUseAI,
 } from '../utils/permissions';
 
 interface TaskModalProps {
@@ -77,6 +81,7 @@ export function TaskModal({
     deleteTask,
     duplicateTask,
     addComment,
+    notify,
   } = useApp();
 
   const isEditing = Boolean(task);
@@ -125,6 +130,7 @@ export function TaskModal({
   const [commentText, setCommentText] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [aiBreakingDown, setAiBreakingDown] = useState(false);
 
   const isTimerRunning = Boolean(task && activeTimer?.taskId === task.id);
 
@@ -161,6 +167,38 @@ export function TaskModal({
 
   const handleRemoveSubtask = (subId: string) => {
     setSubtasks((prev) => prev.filter((s) => s.id !== subId));
+  };
+
+  const handleAIBreakdown = async () => {
+    const cleanTitle = title.trim();
+    if (!cleanTitle || aiBreakingDown) return;
+    setAiBreakingDown(true);
+    try {
+      const res = await aiBreakdownSubtasks({
+        title: cleanTitle,
+        description: description.trim(),
+        projectName: selectedProjectObj?.name,
+      });
+      if (Array.isArray(res.subtasks) && res.subtasks.length > 0) {
+        setSubtasks((prev) => [
+          ...prev,
+          ...res.subtasks.map((st) => ({
+            id: generateId('sub'),
+            title: st,
+            completed: false,
+          })),
+        ]);
+      }
+      if (!estimatedHours && res.estimatedHours) {
+        setEstimatedHours(String(res.estimatedHours));
+      }
+      notify(`AI đã tạo ${res.subtasks.length} bước thực hiện`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể gọi AI.';
+      notify(msg, 'error');
+    } finally {
+      setAiBreakingDown(false);
+    }
   };
 
   const handleAddTag = (rawTag: string) => {
@@ -307,16 +345,34 @@ export function TaskModal({
 
                 {/* Subtasks */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-                  <div className="mb-3 flex items-center justify-between">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
                       <CheckSquare className="h-4 w-4 text-indigo-500" />
                       <span>Danh sách việc con (Subtasks)</span>
                     </div>
-                    {subtasks.length > 0 && (
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {completedSubtasks}/{subtasks.length} hoàn thành
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {canUseAI(currentUser) && !readOnly && (
+                        <button
+                          type="button"
+                          disabled={!title.trim() || aiBreakingDown}
+                          onClick={() => void handleAIBreakdown()}
+                          className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 hover:bg-violet-100 disabled:opacity-50 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
+                          title="Dùng Gemini AI chia nhỏ công việc thành các bước"
+                        >
+                          {aiBreakingDown ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3 w-3" />
+                          )}
+                          AI chia việc con
+                        </button>
+                      )}
+                      {subtasks.length > 0 && (
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {completedSubtasks}/{subtasks.length} hoàn thành
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {subtasks.length > 0 && (
