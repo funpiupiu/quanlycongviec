@@ -20,7 +20,8 @@
 - **Quản lý đa dự án & Thành viên**: Tạo/sửa/xóa dự án với màu nhận diện riêng, lọc theo từng dự án hoặc xem tất cả.
 - **Chi tiết công việc phong phú**: Subtasks có thanh tiến độ, bình luận, gắn nhiều nhãn (tags), ước tính giờ làm, hạn chót.
 - **Tìm kiếm & Bộ lọc thông minh**: Tìm kiếm tức thì (`Ctrl+K`), lọc theo độ ưu tiên, trạng thái, thành viên, nhãn và công việc quá hạn.
-- **Hôm nay (Tập trung hàng ngày)**: Màn hình gọn nhẹ hiển thị việc quá hạn (có nút dời sang hôm nay 1 chạm), việc cần làm hôm nay, việc sắp tới 7 ngày và ô thêm việc nhanh (`Enter`).
+- **Hôm nay (Tập trung hàng ngày & MIT)**: Ghim tối đa **3 việc trọng tâm hôm nay (MIT)**, xem việc quá hạn (có nút dời sang hôm nay 1 chạm), việc cần làm hôm nay, việc sắp tới 7 ngày, ô thêm việc nhanh (`Enter`) và **Tổng kết cuối ngày (2 phút)** để rà soát & sao chép gửi Zalo.
+- **Công việc lặp lại định kỳ & Giới hạn WIP trên Kanban**: Tự động tạo công việc cho kỳ tiếp theo khi hoàn thành việc lặp (`Hàng ngày / Hàng tuần / Hàng tháng`) và cảnh báo **giới hạn WIP** ở cột `Đang làm` trên Kanban để tránh ôm đồm nhiều việc cùng lúc.
 - **Báo cáo tiến độ nhanh**: Tự động tổng hợp báo cáo theo ngày/tuần/dự án với nút **Sao chép gửi Zalo / Chat** và **In / Lưu PDF**.
 - **Bảng lệnh nhanh (`Ctrl+K`) & Trung tâm thông báo**: Tìm kiếm tức thì công việc, dự án, thành viên hoặc chạy lệnh nhanh; chuông thông báo nhắc việc quá hạn, sắp đến hạn và hoạt động nhóm.
 - **Bấm giờ làm việc (Time Tracker) & Bộ đếm giờ Pomodoro tập trung**: Bấm giờ trực tiếp theo từng công việc hoặc dùng **Pomodoro** (25 phút tập trung / 5 phút nghỉ ngắn / 15 phút nghỉ dài, tùy chỉnh mẫu 50/10, 15/3), chuông Web Audio, pill đếm ngược trên thanh tiêu đề và tự động ghi nhận thời gian vào công việc trên Supabase.

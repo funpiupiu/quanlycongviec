@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
   Plus,
+  Repeat,
   Send,
   Square,
   Tag,
@@ -15,7 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { Subtask, Task, TaskPriority, TaskStatus } from '../types/task';
+import type {
+  Subtask,
+  Task,
+  TaskPriority,
+  TaskRecurrence,
+  TaskStatus,
+} from '../types/task';
 import {
   addDays,
   formatDuration,
@@ -24,6 +31,8 @@ import {
   generateId,
   PRIORITY_META,
   PRIORITY_ORDER,
+  RECURRENCE_META,
+  RECURRENCE_ORDER,
   STATUS_META,
   STATUS_ORDER,
   SUGGESTED_TAGS,
@@ -106,6 +115,9 @@ export function TaskModal({
   const [estimatedHours, setEstimatedHours] = useState<string>(
     task?.estimatedHours != null ? String(task.estimatedHours) : ''
   );
+  const [recurrence, setRecurrence] = useState<TaskRecurrence>(
+    task?.recurrence ?? 'none'
+  );
   const [tags, setTags] = useState<string[]>(task?.tags ?? []);
   const [tagInput, setTagInput] = useState('');
   const [subtasks, setSubtasks] = useState<Subtask[]>(task?.subtasks ?? []);
@@ -183,6 +195,7 @@ export function TaskModal({
       dueDate: dueDate || null,
       estimatedHours:
         parsedHours !== null && !Number.isNaN(parsedHours) ? parsedHours : null,
+      recurrence,
       tags,
       subtasks,
     };
@@ -617,6 +630,29 @@ export function TaskModal({
                     placeholder="VD: 4"
                     className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
+                </div>
+
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    <Repeat className="h-3.5 w-3.5 text-indigo-500" />
+                    Lặp lại định kỳ
+                  </label>
+                  <select
+                    value={recurrence}
+                    onChange={(e) => setRecurrence(e.target.value as TaskRecurrence)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    {RECURRENCE_ORDER.map((r) => (
+                      <option key={r} value={r}>
+                        {RECURRENCE_META[r].label}
+                      </option>
+                    ))}
+                  </select>
+                  {recurrence !== 'none' && (
+                    <p className="mt-1 text-[10px] text-indigo-600 dark:text-indigo-400">
+                      Khi đánh dấu Hoàn thành, hệ thống tự tạo công việc cho kỳ tiếp theo.
+                    </p>
+                  )}
                 </div>
 
                 {/* Time Tracker */}

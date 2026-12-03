@@ -1,4 +1,12 @@
-import type { AccessRole, Member, Project, Task, TaskPriority, TaskStatus } from '../types/task';
+import type {
+  AccessRole,
+  Member,
+  Project,
+  Task,
+  TaskPriority,
+  TaskRecurrence,
+  TaskStatus,
+} from '../types/task';
 
 export const STATUS_ORDER: TaskStatus[] = ['todo', 'in_progress', 'review', 'done'];
 
@@ -48,6 +56,18 @@ export const STATUS_META: Record<
 };
 
 export const PRIORITY_ORDER: TaskPriority[] = ['urgent', 'high', 'medium', 'low'];
+
+export const RECURRENCE_ORDER: TaskRecurrence[] = ['none', 'daily', 'weekly', 'monthly'];
+
+export const RECURRENCE_META: Record<
+  TaskRecurrence,
+  { label: string; shortLabel: string }
+> = {
+  none: { label: 'Không lặp', shortLabel: '' },
+  daily: { label: 'Lặp hàng ngày', shortLabel: 'Hàng ngày' },
+  weekly: { label: 'Lặp hàng tuần', shortLabel: 'Hàng tuần' },
+  monthly: { label: 'Lặp hàng tháng', shortLabel: 'Hàng tháng' },
+};
 
 export const PRIORITY_META: Record<
   TaskPriority,
@@ -132,6 +152,43 @@ export function addDays(base: Date, days: number): Date {
   const copy = new Date(base);
   copy.setDate(copy.getDate() + days);
   return copy;
+}
+
+function addOneMonthClamped(base: Date): Date {
+  const day = base.getDate();
+  const next = new Date(base.getFullYear(), base.getMonth() + 1, 1);
+  const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+  next.setDate(Math.min(day, lastDay));
+  return next;
+}
+
+export function advanceRecurrenceDate(
+  isoDate: string | null | undefined,
+  recurrence: TaskRecurrence
+): string {
+  const todayStr = toISODate(new Date());
+  const parts = isoDate ? isoDate.split('-').map(Number) : [];
+  let cursor =
+    parts.length === 3 && !parts.some(Number.isNaN)
+      ? new Date(parts[0], parts[1] - 1, parts[2])
+      : new Date();
+
+  const step = (d: Date): Date => {
+    if (recurrence === 'daily') return addDays(d, 1);
+    if (recurrence === 'weekly') return addDays(d, 7);
+    if (recurrence === 'monthly') return addOneMonthClamped(d);
+    return d;
+  };
+
+  if (recurrence === 'none') return toISODate(cursor);
+
+  cursor = step(cursor);
+  let guard = 0;
+  while (toISODate(cursor) <= todayStr && guard < 400) {
+    cursor = step(cursor);
+    guard += 1;
+  }
+  return toISODate(cursor);
 }
 
 export function formatDateVN(isoDate: string | null): string {

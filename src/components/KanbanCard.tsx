@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Calendar, CheckSquare, Lock, MessageSquare, Timer } from 'lucide-react';
+import { Calendar, CheckSquare, Lock, MessageSquare, Repeat, Star, Timer } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Task, TaskStatus } from '../types/task';
 import {
@@ -9,8 +9,10 @@ import {
   isDueSoon,
   isOverdue,
   PRIORITY_META,
+  RECURRENCE_META,
   STATUS_META,
   STATUS_ORDER,
+  toISODate,
 } from '../utils/helpers';
 import { canEditTask, canMoveTask } from '../utils/permissions';
 
@@ -27,6 +29,7 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
   const canEdit = canEditTask(currentUser, task, project);
   const isTimerRunning = activeTimer?.taskId === task.id;
   const loggedMins = task.loggedMinutes ?? 0;
+  const isMitToday = task.pinnedTodayDate === toISODate(new Date());
 
   const {
     attributes,
@@ -95,8 +98,13 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
       </div>
 
       {/* Title */}
-      <h3 className="text-sm font-semibold leading-snug text-slate-900 group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-indigo-400">
-        {task.title}
+      <h3 className="flex items-start gap-1.5 text-sm font-semibold leading-snug text-slate-900 group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-indigo-400">
+        {isMitToday && (
+          <span title="Việc trọng tâm hôm nay (MIT)">
+            <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />
+          </span>
+        )}
+        <span>{task.title}</span>
       </h3>
 
       {/* Tags */}
@@ -155,6 +163,15 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
             <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-400">
               <MessageSquare className="h-3 w-3" />
               {task.comments.length}
+            </span>
+          )}
+          {task.recurrence && task.recurrence !== 'none' && (
+            <span
+              className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"
+              title={RECURRENCE_META[task.recurrence].label}
+            >
+              <Repeat className="h-2.5 w-2.5" />
+              {RECURRENCE_META[task.recurrence].shortLabel}
             </span>
           )}
           {(loggedMins > 0 || isTimerRunning) && (

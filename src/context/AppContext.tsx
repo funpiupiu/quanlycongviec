@@ -28,15 +28,19 @@ import type {
   Member,
   Project,
   Task,
+  TaskRecurrence,
   TaskStatus,
   ToastMessage,
   ViewMode,
 } from '../types/task';
 import {
   addDays,
+  advanceRecurrenceDate,
+  formatDateVN,
   generateId,
   getInitials,
   isOverdue,
+  RECURRENCE_META,
   STATUS_META,
   toISODate,
 } from '../utils/helpers';
@@ -82,6 +86,7 @@ export interface TaskInput {
   startDate?: string | null;
   dueDate: string | null;
   estimatedHours: number | null;
+  recurrence?: TaskRecurrence;
   tags: string[];
   subtasks: Task['subtasks'];
 }
@@ -159,6 +164,7 @@ interface AppContextValue {
     minutes: number,
     activityPrefix?: string
   ) => Promise<boolean>;
+  togglePinToday: (taskId: string) => Promise<void>;
   readNotificationIds: string[];
   markNotificationsRead: (ids: string[]) => void;
   updateOwnProfile: (patch: {
@@ -635,6 +641,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     notify('Đã đăng xuất khỏi hệ thống', 'info');
   }, [notify]);
 
+  const spawnNextRecurringTask = useCallback(
+    async (completedTask: Task) => {
+      const rec = completedTask.recurrence ?? 'none';
+      if (rec === 'none') return;
+      const project = data.projects.find((p) => p.id === completedTask.projectId) ?? null;
+      if (!canCreateTaskInProject(currentUser, project)) return;
+
+      const nextDue = advanceRecurrenceDate(completedTask.dueDate, rec);
+      let nextStart: string | null = nextDue;
+      if (completedTask.startDate && completedTask.dueDate) {
+        const sParts = completedTask.startDate.split('-').map(Number);
+        const dParts = completedTask.dueDate.split('-').map(Number);
+        if (
+          sParts.length === 3 &&
+          dParts.length === 3 &&
+          !sParts.some(Number.isNaN) &&
+          !dParts.some(Number.isNaN)
+        ) {
+          const sDate = new Date(sParts[0], sParts[1] - 1, sParts[2]);
+          const dDate = new Date(dParts[0], dParts[1] - 1, dParts[2]);
+          const spanDays = Math.max(
+            0,
+            Math.round((dDate.getTime() - sDate.getTime()) / 86400000)
+          );
+          const nParts = nextDue.split('-').map(Number);
+          const nextDueDate = new Date(nParts[0], nParts[1] - 1, nParts[2]);
+          nextStart = toISODate(addDays(nextDueDate, -spanDays));
+        }
+      }
+
+      const resetSubtasks = completedTask.subtasks.map((s) => ({
+        id: generateId('sub'),
+        title: s.title,
+        completed: false,
+      }));
+      const actorId = currentUser?.id ?? completedTask.createdById ?? '';
+
+      const { data: inserted, error } = await supabase
+        .from('tasks')
+        .insert({
+          title: completedTask.title,
+          description: completedTask.description,
+          status: 'todo',
+          priority: completedTask.priority,
+          project_id: completedTask.projectId,
+          assignee_id: completedTask.assigneeId,
+          created_by_id: actorId,
+          start_date: nextStart,
+          due_date: nextDue,
+          estimated_hours: completedTask.estimatedHours,
+          logged_minutes: 0,
+          recurrence: rec,
+          pinned_today_date: null,
+          tags: completedTask.tags,
+          subtasks: resetSubtasks,
+          comments: [],
+          position: 0,
+        })
+        .select()
+        .single();
+
+      if (error || !inserted) return;
+      const nextTask = mapTaskRow(inserted as TaskRow);
+      setData((prev) => ({ ...prev, tasks: [nextTask, ...prev.tasks] }));
+      await logActivity(
+        `đã tự tạo kỳ lặp (${RECURRENCE_META[rec].shortLabel})`,
+        nextTask.title,
+        actorId
+      );
+      notify(
+        `Đã tự tạo kỳ lặp tiếp theo (${formatDateVN(nextDue)}) cho "${completedTask.title}"`,
+        'info'
+      );
+    },
+    [currentUser, data.projects, logActivity, notify]
+  );
+
   const addTask = useCallback(
     async (input: TaskInput): Promise<Task | null> => {
       const project = data.projects.find((p) => p.id === input.projectId) ?? null;
@@ -662,6 +745,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           due_date: input.dueDate || null,
           estimated_hours: input.estimatedHours,
           logged_minutes: 0,
+          recurrence: input.recurrence ?? 'none',
+          pinned_today_date: null,
           tags: input.tags,
           subtasks: input.subtasks,
           comments: [],
@@ -715,6 +800,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (patch.dueDate !== undefined) dbPatch.due_date = patch.dueDate || null;
       if (patch.estimatedHours !== undefined) dbPatch.estimated_hours = patch.estimatedHours;
       if (patch.loggedMinutes !== undefined) dbPatch.logged_minutes = patch.loggedMinutes;
+      if (patch.recurrence !== undefined) dbPatch.recurrence = patch.recurrence;
+      if (patch.pinnedTodayDate !== undefined) dbPatch.pinned_today_date = patch.pinnedTodayDate;
       if (patch.tags !== undefined) dbPatch.tags = patch.tags;
       if (patch.subtasks !== undefined) dbPatch.subtasks = patch.subtasks;
       if (patch.comments !== undefined) dbPatch.comments = patch.comments;
@@ -732,8 +819,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       await logActivity('đã cập nhật', patch.title ?? target.title, currentUser?.id ?? '');
       notify('Đã lưu thay đổi công việc');
+      if (patch.status === 'done' && target.status !== 'done') {
+        void spawnNextRecurringTask({ ...target, ...patch });
+      }
     },
-    [currentUser, data.projects, data.tasks, deny, logActivity, notify]
+    [currentUser, data.projects, data.tasks, deny, logActivity, notify, spawnNextRecurringTask]
   );
 
   const deleteTask = useCallback(
@@ -797,8 +887,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         currentUser?.id ?? ''
       );
       notify(`Đã chuyển sang "${STATUS_META[newStatus].label}"`);
+      if (newStatus === 'done') {
+        void spawnNextRecurringTask(target);
+      }
     },
-    [currentUser, data.projects, data.tasks, deny, fetchAllData, logActivity, notify]
+    [
+      currentUser,
+      data.projects,
+      data.tasks,
+      deny,
+      fetchAllData,
+      logActivity,
+      notify,
+      spawnNextRecurringTask,
+    ]
   );
 
   const reorderTaskInColumn = useCallback(
@@ -920,6 +1022,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (patch.status !== undefined) dbPatch.status = patch.status;
       if (patch.priority !== undefined) dbPatch.priority = patch.priority;
       if (patch.assigneeId !== undefined) dbPatch.assignee_id = patch.assigneeId;
+      if (patch.dueDate !== undefined) dbPatch.due_date = patch.dueDate || null;
+      if (patch.pinnedTodayDate !== undefined) dbPatch.pinned_today_date = patch.pinnedTodayDate;
 
       const { error } = await supabase
         .from('tasks')
@@ -1078,6 +1182,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return true;
     },
     [currentUser, data.projects, data.tasks, logActivity, notify]
+  );
+
+  const togglePinToday = useCallback(
+    async (taskId: string) => {
+      const target = data.tasks.find((t) => t.id === taskId);
+      if (!target) return;
+      const project = data.projects.find((p) => p.id === target.projectId) ?? null;
+      if (!canEditTask(currentUser, target, project)) {
+        deny();
+        return;
+      }
+
+      const todayISO = toISODate(new Date());
+      if (target.pinnedTodayDate === todayISO) {
+        const { error } = await supabase
+          .from('tasks')
+          .update({ pinned_today_date: null, updated_at: new Date().toISOString() })
+          .eq('id', taskId);
+        if (error) {
+          notify(`Không thể bỏ ghim: ${error.message}`, 'error');
+          return;
+        }
+        setData((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((t) =>
+            t.id === taskId ? { ...t, pinnedTodayDate: null } : t
+          ),
+        }));
+        notify('Đã bỏ ghim khỏi 3 việc trọng tâm', 'info');
+        return;
+      }
+
+      const ownerKey = target.assigneeId ?? currentUser?.id ?? null;
+      const pinnedCount = data.tasks.filter(
+        (t) =>
+          t.status !== 'done' &&
+          t.pinnedTodayDate === todayISO &&
+          (t.assigneeId ?? t.createdById ?? null) === ownerKey
+      ).length;
+
+      if (pinnedCount >= 3) {
+        notify('Mỗi người chỉ nên ghim tối đa 3 việc trọng tâm trong ngày!', 'info');
+        return;
+      }
+
+      const { error } = await supabase
+        .from('tasks')
+        .update({ pinned_today_date: todayISO, updated_at: new Date().toISOString() })
+        .eq('id', taskId);
+
+      if (error) {
+        notify(`Không thể ghim việc trọng tâm: ${error.message}`, 'error');
+        return;
+      }
+
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === taskId ? { ...t, pinnedTodayDate: todayISO } : t
+        ),
+      }));
+      notify(`Đã ghim "${target.title}" vào 3 việc trọng tâm hôm nay`);
+    },
+    [currentUser, data.projects, data.tasks, deny, notify]
   );
 
   const markNotificationsRead = useCallback((ids: string[]) => {
@@ -1605,6 +1773,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     startTimer,
     stopTimer,
     logTaskMinutes,
+    togglePinToday,
     readNotificationIds,
     markNotificationsRead,
     updateOwnProfile,

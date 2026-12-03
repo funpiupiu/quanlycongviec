@@ -6,22 +6,27 @@ import {
   CalendarClock,
   CheckCircle2,
   Circle,
+  ClipboardCheck,
   FileText,
   Pause,
   Play,
   Plus,
+  Repeat,
   Sparkles,
+  Star,
   Timer,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { usePomodoro } from '../context/PomodoroContext';
-import type { Task, TaskPriority } from '../types/task';
+import type { Task, TaskPriority, TaskRecurrence } from '../types/task';
 import {
   addDays,
   formatDateVN,
   formatDuration,
   isOverdue,
   PRIORITY_META,
+  RECURRENCE_META,
+  RECURRENCE_ORDER,
   toISODate,
 } from '../utils/helpers';
 import {
@@ -34,6 +39,7 @@ import {
 interface MyDayViewProps {
   onSelectTask: (task: Task) => void;
   onOpenReport: () => void;
+  onOpenDailyReview: () => void;
 }
 
 const WEEKDAY_VN = [
@@ -46,7 +52,11 @@ const WEEKDAY_VN = [
   'Thứ Bảy',
 ];
 
-export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
+export function MyDayView({
+  onSelectTask,
+  onOpenReport,
+  onOpenDailyReview,
+}: MyDayViewProps) {
   const {
     tasks,
     projects,
@@ -59,6 +69,7 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
     addTask,
     updateTask,
     moveTaskStatus,
+    togglePinToday,
   } = useApp();
 
   const { openModal: openPomodoro } = usePomodoro();
@@ -66,6 +77,7 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
   const [quickTitle, setQuickTitle] = useState('');
   const [quickOffset, setQuickOffset] = useState<0 | 1 | 3>(0);
   const [quickPriority, setQuickPriority] = useState<TaskPriority>('medium');
+  const [quickRecurrence, setQuickRecurrence] = useState<TaskRecurrence>('none');
 
   const writableProjects = useMemo(
     () => projects.filter((p) => canCreateTaskInProject(currentUser, p)),
@@ -98,6 +110,18 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
       return true;
     });
   }, [tasks, selectedProjectId, scope, currentUser]);
+
+  const mitTasks = useMemo(
+    () =>
+      scopedTasks
+        .filter((t) => t.pinnedTodayDate === todayISO)
+        .sort((a, b) => {
+          if (a.status === 'done' && b.status !== 'done') return 1;
+          if (a.status !== 'done' && b.status === 'done') return -1;
+          return PRIORITY_META[b.priority].weight - PRIORITY_META[a.priority].weight;
+        }),
+    [scopedTasks, todayISO]
+  );
 
   const overdueTasks = useMemo(
     () =>
@@ -160,11 +184,13 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
       startDate: targetDate,
       dueDate: targetDate,
       estimatedHours: null,
+      recurrence: quickRecurrence,
       tags: [],
       subtasks: [],
     });
     if (created) {
       setQuickTitle('');
+      setQuickRecurrence('none');
     }
   };
 
@@ -239,6 +265,12 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
               {(task.loggedMinutes ?? 0) > 0 && (
                 <span>• {formatDuration(task.loggedMinutes ?? 0)}</span>
               )}
+              {task.recurrence && task.recurrence !== 'none' && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <Repeat className="h-2.5 w-2.5" />
+                  {RECURRENCE_META[task.recurrence].shortLabel}
+                </span>
+              )}
               {task.dueDate && (
                 <span
                   className={
@@ -270,6 +302,29 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
             >
               <CalendarArrowUp className="h-3 w-3" />
               Dời hôm nay
+            </button>
+          )}
+
+          {!isDone && allowEdit && (
+            <button
+              type="button"
+              onClick={() => void togglePinToday(task.id)}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                task.pinnedTodayDate === todayISO
+                  ? 'bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300'
+                  : 'bg-slate-100 text-slate-400 hover:bg-amber-50 hover:text-amber-600 dark:bg-slate-800 dark:text-slate-400'
+              }`}
+              title={
+                task.pinnedTodayDate === todayISO
+                  ? 'Bỏ ghim khỏi 3 việc trọng tâm'
+                  : 'Ghim vào 3 việc trọng tâm hôm nay (MIT)'
+              }
+            >
+              <Star
+                className={`h-3 w-3 ${
+                  task.pinnedTodayDate === todayISO ? 'fill-amber-400 text-amber-500' : ''
+                }`}
+              />
             </button>
           )}
 
@@ -365,6 +420,15 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
             >
               <Timer className="h-3.5 w-3.5" />
               Pomodoro
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenDailyReview}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+            >
+              <ClipboardCheck className="h-3.5 w-3.5" />
+              Tổng kết ngày
             </button>
 
             <button
@@ -469,9 +533,41 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
                 </option>
               ))}
             </select>
+
+            <select
+              value={quickRecurrence}
+              onChange={(e) => setQuickRecurrence(e.target.value as TaskRecurrence)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 font-semibold text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              {RECURRENCE_ORDER.map((r) => (
+                <option key={r} value={r}>
+                  {RECURRENCE_META[r].label}
+                </option>
+              ))}
+            </select>
           </div>
         </form>
       )}
+
+      {/* MIT: Top 3 Most Important Tasks Today */}
+      <section className="space-y-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 dark:border-amber-900/50 dark:bg-amber-950/15">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-amber-800 dark:text-amber-300">
+            <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+            3 việc trọng tâm hôm nay (MIT)
+          </h3>
+          <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-amber-700 shadow-2xs dark:bg-slate-900 dark:text-amber-300">
+            {mitTasks.filter((t) => t.status === 'done').length}/{mitTasks.length} hoàn thành • Tối đa 3
+          </span>
+        </div>
+        {mitTasks.length === 0 ? (
+          <p className="text-xs text-amber-700/80 dark:text-amber-300/75">
+            Chưa ghim việc trọng tâm nào. Nhấn biểu tượng ngôi sao (★) ở các việc bên dưới để chọn tối đa 3 việc quan trọng nhất cần xong hôm nay.
+          </p>
+        ) : (
+          <div className="space-y-2">{mitTasks.map((t) => renderTaskRow(t))}</div>
+        )}
+      </section>
 
       {/* Bucket 1: Overdue */}
       {overdueTasks.length > 0 && (

@@ -2,6 +2,8 @@ export type TaskStatus = 'todo' | 'in_progress' | 'review' | 'done';
 
 export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
+export type TaskRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
+
 export type ViewMode =
   | 'today'
   | 'dashboard'
@@ -39,6 +41,8 @@ export interface Task {
   dueDate: string | null; // YYYY-MM-DD
   estimatedHours: number | null;
   loggedMinutes?: number;
+  recurrence?: TaskRecurrence;
+  pinnedTodayDate?: string | null; // YYYY-MM-DD when pinned as MIT
   tags: string[];
   subtasks: Subtask[];
   comments: TaskComment[];

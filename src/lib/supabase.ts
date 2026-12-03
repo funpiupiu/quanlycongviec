@@ -8,6 +8,7 @@ import type {
   Task,
   TaskComment,
   TaskPriority,
+  TaskRecurrence,
   TaskStatus,
 } from '../types/task';
 import { getInitials } from '../utils/helpers';
@@ -64,6 +65,8 @@ export interface TaskRow {
   due_date: string | null;
   estimated_hours: number | null;
   logged_minutes: number;
+  recurrence?: TaskRecurrence | null;
+  pinned_today_date?: string | null;
   tags: string[] | null;
   subtasks: Subtask[] | null;
   comments: TaskComment[] | null;
@@ -118,6 +121,8 @@ export function mapTaskRow(row: TaskRow): Task {
     dueDate: row.due_date,
     estimatedHours: row.estimated_hours !== null ? Number(row.estimated_hours) : null,
     loggedMinutes: row.logged_minutes ?? 0,
+    recurrence: row.recurrence ?? 'none',
+    pinnedTodayDate: row.pinned_today_date ?? null,
     tags: Array.isArray(row.tags) ? row.tags : [],
     subtasks: Array.isArray(row.subtasks) ? row.subtasks : [],
     comments: Array.isArray(row.comments) ? row.comments : [],

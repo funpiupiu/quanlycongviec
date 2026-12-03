@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   CalendarDays,
   CalendarRange,
+  ClipboardCheck,
   FileSpreadsheet,
   FileText,
   FolderKanban,
@@ -32,6 +33,7 @@ interface CommandPaletteProps {
   onCreateTask: () => void;
   onOpenProfile: () => void;
   onOpenReport: () => void;
+  onOpenDailyReview: () => void;
 }
 
 interface PaletteItem {
@@ -49,6 +51,7 @@ export function CommandPalette({
   onCreateTask,
   onOpenProfile,
   onOpenReport,
+  onOpenDailyReview,
 }: CommandPaletteProps) {
   const {
     tasks,
@@ -124,6 +127,17 @@ export function CommandPalette({
         onRun: () => {
           onClose();
           openPomodoro();
+        },
+      },
+      {
+        id: 'act_daily_review',
+        group: 'Hành động nhanh',
+        label: 'Tổng kết cuối ngày (Daily Review)',
+        subtitle: 'Rà soát việc đã xong & dời việc sang ngày mai',
+        icon: <ClipboardCheck className="h-4 w-4 text-emerald-500" />,
+        onRun: () => {
+          onClose();
+          onOpenDailyReview();
         },
       },
       {
@@ -363,6 +377,7 @@ export function CommandPalette({
     onSelectTask,
     onOpenProfile,
     onOpenReport,
+    onOpenDailyReview,
     openPomodoro,
   ]);
 

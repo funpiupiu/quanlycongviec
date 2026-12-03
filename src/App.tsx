@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { CalendarView } from './components/CalendarView';
 import { CommandPalette } from './components/CommandPalette';
+import { DailyReviewModal } from './components/DailyReviewModal';
 import { DashboardView } from './components/DashboardView';
 import { FilterBar } from './components/FilterBar';
 import { Header } from './components/Header';
@@ -51,6 +52,7 @@ function WorkspaceShell() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [dailyReviewOpen, setDailyReviewOpen] = useState(false);
 
   // Sync live task if modal is open and comments/subtasks/timer change
   const activeModalTask = taskModal.task
@@ -78,6 +80,7 @@ function WorkspaceShell() {
         setCommandPaletteOpen(false);
         setProfileModalOpen(false);
         setReportModalOpen(false);
+        setDailyReviewOpen(false);
         closePomodoro();
         setTaskModal({ open: false });
         setProjectModal({ open: false });
@@ -97,6 +100,7 @@ function WorkspaceShell() {
         !commandPaletteOpen &&
         !profileModalOpen &&
         !reportModalOpen &&
+        !dailyReviewOpen &&
         !pomodoroOpen
       ) {
         e.preventDefault();
@@ -114,6 +118,7 @@ function WorkspaceShell() {
     commandPaletteOpen,
     profileModalOpen,
     reportModalOpen,
+    dailyReviewOpen,
     pomodoroOpen,
     closePomodoro,
   ]);
@@ -167,6 +172,7 @@ function WorkspaceShell() {
             <MyDayView
               onSelectTask={(task) => setTaskModal({ open: true, task })}
               onOpenReport={() => setReportModalOpen(true)}
+              onOpenDailyReview={() => setDailyReviewOpen(true)}
             />
           )}
           {activeView === 'dashboard' && (
@@ -221,6 +227,14 @@ function WorkspaceShell() {
           }
           onOpenProfile={() => setProfileModalOpen(true)}
           onOpenReport={() => setReportModalOpen(true)}
+          onOpenDailyReview={() => setDailyReviewOpen(true)}
+        />
+      )}
+
+      {dailyReviewOpen && (
+        <DailyReviewModal
+          onClose={() => setDailyReviewOpen(false)}
+          onSelectTask={(task) => setTaskModal({ open: true, task })}
         />
       )}
 
