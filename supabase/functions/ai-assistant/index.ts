@@ -138,13 +138,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: profErr } = await supabaseClient
       .from("profiles")
-      .select("access_role")
+      .select("access_role, can_use_ai")
       .eq("id", user.id)
       .single();
 
-    if (profErr || !profile || profile.access_role !== "admin") {
+    if (profErr || !profile || (profile.access_role !== "admin" && !profile.can_use_ai)) {
       return jsonResponse(
-        { error: "Chỉ Quản trị viên (Admin) mới được phép sử dụng tính năng AI." },
+        { error: "Bạn chưa được Quản trị viên cấp quyền sử dụng Trợ lý AI." },
         403
       );
     }
@@ -174,7 +174,7 @@ Deno.serve(async (req: Request) => {
 
       const systemInstruction =
         "Bạn là trợ lý quản lý công việc cho ứng dụng tiếng Việt QLCV Pro. " +
-        "Hãy phân tích câu mô tả tự nhiên của Quản trị viên và trả về JSON đúng schema để tạo công việc mới. " +
+        "Hãy phân tích câu mô tả tự nhiên của người dùng và trả về JSON đúng schema để tạo công việc mới. " +
         "Luôn dùng tiếng Việt tự nhiên, ngắn gọn, chính xác ngày YYYY-MM-DD dựa trên ngày hiện tại.";
 
       const input = `Ngày hôm nay: ${todayISO}
@@ -279,7 +279,7 @@ Mô tả: ${description || "(Không có mô tả chi tiết)"}`;
       const tasksSummary = body.tasksSummary ?? [];
 
       const systemInstruction =
-        "Bạn là trợ lý năng suất cho Quản trị viên. Hãy lập kế hoạch hành động hôm nay thật ngắn gọn, thực tế, dễ đọc bằng tiếng Việt. " +
+        "Bạn là trợ lý năng suất trên hệ thống QLCV Pro. Hãy lập kế hoạch hành động hôm nay thật ngắn gọn, thực tế, dễ đọc bằng tiếng Việt. " +
         "Sắp xếp thứ tự ưu tiên nên làm trước/sau, ước lượng số phiên Pomodoro (25 phút/phiên), và cảnh báo rõ các việc có nguy cơ trễ hạn.";
       const input = `Ngày hôm nay: ${todayISO}
 Danh sách công việc đang mở / quá hạn / hôm nay:
@@ -327,13 +327,13 @@ Hãy trình bày ngắn gọn theo các mục:
       const workspaceSummary = body.workspaceSummary ?? {};
 
       const systemInstruction =
-        "Bạn là trợ lý AI của Quản trị viên trên hệ thống QLCV Pro. " +
+        "Bạn là trợ lý AI trên hệ thống QLCV Pro. " +
         "Chỉ trả lời dựa trên dữ liệu thực tế được cung cấp (dự án, thành viên, công việc). Không bịa đặt số liệu. Trả lời ngắn gọn, rõ ràng bằng tiếng Việt.";
       const input = `Ngày hôm nay: ${todayISO}
 Dữ liệu hiện tại của hệ thống:
 ${JSON.stringify(workspaceSummary)}
 
-Câu hỏi của Quản trị viên: "${question}"`;
+Câu hỏi của người dùng: "${question}"`;
 
       const result = await callGeminiInteraction({
         apiKey: geminiKey,

@@ -126,7 +126,7 @@ export function CommandPalette({
             {
               id: 'act_ai_assistant',
               group: 'Hành động nhanh',
-              label: 'Mở Trợ lý AI (Chỉ Quản trị viên)',
+              label: 'Mở Trợ lý AI',
               subtitle: 'Tạo việc tự nhiên • Kế hoạch hôm nay • Hỏi-đáp dự án',
               icon: <Sparkles className="h-4 w-4 text-violet-500" />,
               onRun: () => {

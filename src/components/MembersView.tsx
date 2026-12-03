@@ -4,6 +4,7 @@ import {
   Mail,
   Pencil,
   Shield,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
@@ -20,6 +21,7 @@ import {
   canAssignTaskInProject,
   canDeleteMember,
   canEditMember,
+  canManageAIAccess,
   canManageMembers,
 } from '../utils/permissions';
 
@@ -38,6 +40,7 @@ export function MembersView({
     projects,
     currentUser,
     deleteMember,
+    toggleMemberAIAccess,
     updateTask,
     setFilters,
     setActiveView,
@@ -164,6 +167,12 @@ export function MembersView({
                         >
                           {roleMeta.label}
                         </span>
+                        {(member.accessRole === 'admin' || member.canUseAI) && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
+                            <Sparkles className="h-2.5 w-2.5" />
+                            Quyền AI
+                          </span>
+                        )}
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                           <Briefcase className="h-3 w-3 shrink-0" />
                           <span className="truncate">{member.role}</span>
@@ -261,14 +270,31 @@ export function MembersView({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleViewMemberTasks(member.id)}
-                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40"
-              >
-                <span>Xem công việc của {member.name}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {canManageAIAccess(currentUser) && member.accessRole !== 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => void toggleMemberAIAccess(member.id)}
+                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-colors ${
+                      member.canUseAI
+                        ? 'border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-violet-300 hover:text-violet-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {member.canUseAI ? 'Đã cấp AI (Thu hồi)' : 'Cấp quyền AI'}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleViewMemberTasks(member.id)}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40"
+                >
+                  <span>Xem công việc</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           );
         })}

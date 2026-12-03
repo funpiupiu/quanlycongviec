@@ -5,6 +5,10 @@ export function isAdmin(user: Member | null): boolean {
 }
 
 export function canUseAI(user: Member | null): boolean {
+  return Boolean(user && (isAdmin(user) || user.canUseAI));
+}
+
+export function canManageAIAccess(user: Member | null): boolean {
   return isAdmin(user);
 }
 

@@ -57,9 +57,11 @@ import {
   canEditTask,
   canExportData,
   canImportOrResetData,
+  canManageAIAccess,
   canMoveTask,
   canTransferProjectOwner,
   getAssignableRoles,
+  isAdmin,
 } from '../utils/permissions';
 
 const THEME_STORAGE_KEY = 'qlcv_pro_theme';
@@ -105,6 +107,7 @@ export interface MemberInput {
   accessRole?: AccessRole;
   email?: string;
   color: string;
+  canUseAI?: boolean;
 }
 
 export interface RegisterInput {
@@ -179,6 +182,7 @@ interface AppContextValue {
   updateProject: (id: string, patch: Partial<ProjectInput>) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   updateMember: (id: string, patch: Partial<MemberInput>) => Promise<void>;
+  toggleMemberAIAccess: (memberId: string) => Promise<void>;
   deleteMember: (id: string) => Promise<void>;
   exportDataJSON: () => void;
   importDataJSON: (jsonString: string) => Promise<boolean>;
@@ -1536,17 +1540,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : target.accessRole;
       const nextColor = patch.color ?? target.color;
       const nextInitials = getInitials(nextName);
+      const nextCanUseAI =
+        target.accessRole === 'admin'
+          ? true
+          : isAdmin(currentUser) && patch.canUseAI !== undefined
+            ? patch.canUseAI
+            : Boolean(target.canUseAI);
+
+      const dbUpdate: Record<string, unknown> = {
+        name: nextName,
+        role: nextRole,
+        access_role: nextAccessRole,
+        color: nextColor,
+        initials: nextInitials,
+        updated_at: new Date().toISOString(),
+      };
+      if (isAdmin(currentUser)) {
+        dbUpdate.can_use_ai = nextCanUseAI;
+      }
 
       const { error } = await supabase
         .from('profiles')
-        .update({
-          name: nextName,
-          role: nextRole,
-          access_role: nextAccessRole,
-          color: nextColor,
-          initials: nextInitials,
-          updated_at: new Date().toISOString(),
-        })
+        .update(dbUpdate)
         .eq('id', id);
 
       if (error) {
@@ -1565,6 +1580,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 accessRole: nextAccessRole,
                 color: nextColor,
                 initials: nextInitials,
+                canUseAI: nextCanUseAI,
               }
             : m
         ),
@@ -1572,6 +1588,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify('Đã cập nhật thông tin thành viên');
     },
     [currentUser, data.members, deny, notify]
+  );
+
+  const toggleMemberAIAccess = useCallback(
+    async (memberId: string) => {
+      if (!canManageAIAccess(currentUser)) {
+        deny();
+        return;
+      }
+      const target = data.members.find((m) => m.id === memberId);
+      if (!target || target.accessRole === 'admin') return;
+
+      const nextCanUseAI = !Boolean(target.canUseAI);
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          can_use_ai: nextCanUseAI,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', memberId);
+
+      if (error) {
+        notify(`Không thể cập nhật quyền AI: ${error.message}`, 'error');
+        return;
+      }
+
+      setData((prev) => ({
+        ...prev,
+        members: prev.members.map((m) =>
+          m.id === memberId ? { ...m, canUseAI: nextCanUseAI } : m
+        ),
+      }));
+      await logActivity(
+        nextCanUseAI
+          ? 'đã cấp quyền Trợ lý AI cho'
+          : 'đã thu hồi quyền Trợ lý AI của',
+        target.name,
+        currentUser?.id ?? ''
+      );
+      notify(
+        nextCanUseAI
+          ? `Đã cấp quyền Trợ lý AI cho ${target.name}`
+          : `Đã thu hồi quyền Trợ lý AI của ${target.name}`,
+        'info'
+      );
+    },
+    [currentUser, data.members, deny, logActivity, notify]
   );
 
   const deleteMember = useCallback(
@@ -1783,6 +1845,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateProject,
     deleteProject,
     updateMember,
+    toggleMemberAIAccess,
     deleteMember,
     exportDataJSON,
     importDataJSON,

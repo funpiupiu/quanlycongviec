@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
-import { Mail, Shield, Trash2, X } from 'lucide-react';
+import { Mail, Shield, Sparkles, Trash2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { AccessRole, Member } from '../types/task';
 import { ACCESS_ROLE_META, getInitials, PROJECT_COLORS } from '../utils/helpers';
-import { canDeleteMember, getAssignableRoles } from '../utils/permissions';
+import {
+  canDeleteMember,
+  canManageAIAccess,
+  getAssignableRoles,
+} from '../utils/permissions';
 
 interface MemberModalProps {
   member?: Member | null;
@@ -29,6 +33,7 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
   const [role, setRole] = useState(member.role);
   const [accessRole, setAccessRole] = useState<AccessRole>(member.accessRole);
   const [color, setColor] = useState(member.color);
+  const [aiEnabled, setAiEnabled] = useState(Boolean(member.canUseAI));
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const assignedCount = tasks.filter((t) => t.assigneeId === member.id).length;
@@ -45,6 +50,7 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
       role: role.trim() || 'Thành viên',
       accessRole,
       color,
+      canUseAI: canManageAIAccess(currentUser) ? aiEnabled : undefined,
     });
     onClose();
   };
@@ -194,6 +200,26 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
               ))}
             </div>
           </div>
+
+          {canManageAIAccess(currentUser) && member.accessRole !== 'admin' && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-violet-200 bg-violet-50/60 p-3.5 dark:border-violet-900/60 dark:bg-violet-950/20">
+              <input
+                type="checkbox"
+                checked={aiEnabled}
+                onChange={(e) => setAiEnabled(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+              />
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-violet-800 dark:text-violet-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Cho phép sử dụng Trợ lý AI (Gemini)
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                  Thành viên này sẽ thấy nút Trợ lý AI, chia nhỏ việc con và tóm tắt báo cáo.
+                </p>
+              </div>
+            </label>
+          )}
 
           <div className="flex items-center justify-between pt-2">
             {allowDelete ? (

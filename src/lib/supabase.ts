@@ -35,6 +35,7 @@ export interface ProfileRow {
   access_role: AccessRole;
   initials: string;
   color: string;
+  can_use_ai?: boolean | null;
   created_at: string;
 }
 
@@ -92,6 +93,7 @@ export function mapProfileRow(row: ProfileRow): Member {
     email: row.email,
     initials: row.initials || getInitials(row.name),
     color: row.color,
+    canUseAI: Boolean(row.can_use_ai || row.access_role === 'admin'),
   };
 }
 

@@ -30,7 +30,7 @@ import {
   STATUS_META,
   toISODate,
 } from '../utils/helpers';
-import { canUseAI } from '../utils/permissions';
+import { canCreateTask, canUseAI, isAdmin } from '../utils/permissions';
 
 interface AIAssistantModalProps {
   onClose: () => void;
@@ -253,7 +253,7 @@ export function AIAssistantModal({ onClose }: AIAssistantModalProps) {
                 </h2>
                 <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
                   <ShieldCheck className="h-3 w-3" />
-                  Chỉ Quản trị viên
+                  {isAdmin(currentUser) ? 'Quản trị viên' : 'Được cấp quyền AI'}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -447,16 +447,18 @@ export function AIAssistantModal({ onClose }: AIAssistantModalProps) {
                     </div>
                   )}
 
-                  <div className="flex justify-end pt-1">
-                    <button
-                      type="button"
-                      onClick={() => void handleCreateParsedTask()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Tạo công việc này ngay
-                    </button>
-                  </div>
+                  {canCreateTask(currentUser) && (
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleCreateParsedTask()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Tạo công việc này ngay
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

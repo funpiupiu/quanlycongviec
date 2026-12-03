@@ -70,6 +70,7 @@ export interface Member {
   passwordHash?: string;
   initials: string;
   color: string; // tailwind bg class or hex
+  canUseAI?: boolean;
 }
 
 export interface ActivityLog {
