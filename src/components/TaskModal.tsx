@@ -28,9 +28,10 @@ import {
   SUGGESTED_TAGS,
 } from '../utils/helpers';
 import {
-  canAssignAnyMember,
+  canAssignTaskInProject,
   canComment,
   canCreateTask,
+  canCreateTaskInProject,
   canDeleteTask,
   canEditTask,
 } from '../utils/permissions';
@@ -68,20 +69,33 @@ export function TaskModal({
   } = useApp();
 
   const isEditing = Boolean(task);
-  const readOnly = task ? !canEditTask(currentUser, task) : !canCreateTask(currentUser);
-  const canDelete = Boolean(task && canDeleteTask(currentUser, task));
-  const allowAssignAny = canAssignAnyMember(currentUser);
-  const allowComment = canComment(currentUser);
+  const defaultProject =
+    projects.find((p) => p.id === (task?.projectId ?? initialProjectId ?? selectedProjectId)) ??
+    projects.find((p) => canCreateTaskInProject(currentUser, p)) ??
+    projects[0];
 
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? initialStatus);
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'medium');
   const [projectId, setProjectId] = useState<string>(
-    task?.projectId ?? initialProjectId ?? selectedProjectId ?? projects[0]?.id ?? ''
+    task?.projectId ?? defaultProject?.id ?? ''
   );
+
+  const selectedProjectObj = projects.find((p) => p.id === projectId) ?? null;
+  const originalProjectObj = task
+    ? projects.find((p) => p.id === task.projectId) ?? null
+    : selectedProjectObj;
+
+  const readOnly = task
+    ? !canEditTask(currentUser, task, originalProjectObj)
+    : !canCreateTaskInProject(currentUser, selectedProjectObj);
+  const canDelete = Boolean(task && canDeleteTask(currentUser, task, originalProjectObj));
+  const allowAssign = canAssignTaskInProject(currentUser, selectedProjectObj);
+  const allowComment = canComment(currentUser);
+
   const [assigneeId, setAssigneeId] = useState<string>(
-    task?.assigneeId ?? (!allowAssignAny && currentUser ? currentUser.id : '')
+    task?.assigneeId ?? (!allowAssign && currentUser ? currentUser.id : '')
   );
   const [startDate, setStartDate] = useState<string>(
     task?.startDate ?? initialStartDate ?? ''
@@ -241,7 +255,7 @@ export function TaskModal({
               <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
                 <Lock className="h-4 w-4 shrink-0" />
                 <span>
-                  Bạn đang xem ở chế độ chỉ đọc theo phân quyền hiện tại.
+                  Bạn chỉ có thể thao tác trên nhiệm vụ được giao cho mình. Chỉ Quản trị viên hoặc Chủ dự án mới chỉnh sửa được công việc của người khác.
                 </span>
               </div>
             )}
@@ -446,7 +460,10 @@ export function TaskModal({
                     onChange={(e) => setProjectId(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
-                    {projects.map((p) => (
+                    {(isEditing
+                      ? projects
+                      : projects.filter((p) => canCreateTaskInProject(currentUser, p))
+                    ).map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                       </option>
@@ -493,20 +510,31 @@ export function TaskModal({
                     Người thực hiện
                   </label>
                   <select
-                    value={assigneeId}
+                    value={allowAssign ? assigneeId : currentUser?.id ?? assigneeId}
+                    disabled={!allowAssign}
                     onChange={(e) => setAssigneeId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none disabled:opacity-70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
-                    <option value="">Chưa giao</option>
-                    {(allowAssignAny
-                      ? members
-                      : members.filter((m) => m.id === currentUser?.id)
+                    {allowAssign && <option value="">Chưa giao</option>}
+                    {(allowAssign
+                      ? members.filter(
+                          (m) =>
+                            !selectedProjectObj ||
+                            selectedProjectObj.memberIds.includes(m.id) ||
+                            m.id === assigneeId
+                        )
+                      : members.filter((m) => m.id === (currentUser?.id ?? assigneeId))
                     ).map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.name} ({m.role})
                       </option>
                     ))}
                   </select>
+                  {!allowAssign && !readOnly && (
+                    <p className="mt-1 text-[10px] text-slate-400">
+                      Chỉ Quản trị viên hoặc Chủ dự án mới giao việc cho người khác.
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

@@ -4,10 +4,10 @@
 
 ## Tính năng nổi bật
 
-- **Đăng nhập, Đăng ký & Phân quyền 4 cấp độ (RBAC)**:
+- **Đăng nhập, Đăng ký & Phân quyền theo Dự án + Vai trò (RBAC)**:
   - **Quản trị viên (`admin`)**: Toàn quyền dự án, công việc, thành viên, phân quyền và xuất/nhập dữ liệu.
-  - **Quản lý dự án (`manager`)**: Tạo/sửa dự án, quản lý mọi công việc, xuất dữ liệu và quản lý thành viên cấp thấp hơn.
-  - **Thành viên (`member`)**: Tạo công việc và chỉnh sửa/cập nhật các công việc được giao hoặc tự tạo.
+  - **Chủ dự án (Project Owner)**: Chỉ Quản trị viên hoặc Chủ dự án mới có quyền xóa dự án, thêm/bớt thành viên trong dự án, giao nhiệm vụ và cập nhật công việc của mọi người trong dự án đó.
+  - **Thành viên (`member` / thành viên trong dự án khác)**: Chỉ thực hiện và cập nhật các nhiệm vụ được giao cho mình.
   - **Người xem (`viewer`)**: Chỉ xem dữ liệu, biểu đồ, lịch biểu và báo cáo (không chỉnh sửa).
   - Tài khoản mẫu (mật khẩu mặc định `123456`): `minhanh@qlcv.vn` (Admin), `quocbao@qlcv.vn` (Quản lý), `thaonguyen@qlcv.vn` (Thành viên), `hoangnam@qlcv.vn` (Người xem).
 - **6 chế độ làm việc linh hoạt**:

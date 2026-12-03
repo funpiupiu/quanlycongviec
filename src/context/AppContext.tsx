@@ -30,19 +30,21 @@ import {
   toISODate,
 } from '../utils/helpers';
 import {
-  canAssignAnyMember,
+  canAssignTaskInProject,
   canComment,
-  canCreateTask,
+  canCreateProject,
+  canCreateTaskInProject,
   canDeleteMember,
-  canDeleteProjects,
+  canDeleteProject,
   canDeleteTask,
   canEditMember,
+  canEditProject,
   canEditTask,
   canExportData,
   canImportOrResetData,
   canManageMembers,
-  canManageProjects,
   canMoveTask,
+  canTransferProjectOwner,
   getAssignableRoles,
 } from '../utils/permissions';
 
@@ -80,6 +82,8 @@ export interface ProjectInput {
   name: string;
   description: string;
   color: string;
+  ownerId?: string;
+  memberIds?: string[];
 }
 
 export interface MemberInput {
@@ -191,6 +195,19 @@ function migrateData(parsed: Partial<AppData>): AppData {
     };
   });
 
+  const allMemberIds = members.map((m) => m.id);
+  const projects: Project[] = (parsed.projects ?? []).map((p) => {
+    const ownerId =
+      p.ownerId ?? (p.id === 'proj_marketing' ? 'mem_2' : members[0]?.id ?? 'mem_1');
+    const rawMembers = Array.isArray(p.memberIds) ? p.memberIds : allMemberIds;
+    const memberIds = Array.from(new Set([ownerId, ...rawMembers]));
+    return {
+      ...p,
+      ownerId,
+      memberIds,
+    };
+  });
+
   const tasks: Task[] = (parsed.tasks ?? []).map((t) => ({
     ...t,
     startDate: t.startDate ?? null,
@@ -199,7 +216,7 @@ function migrateData(parsed: Partial<AppData>): AppData {
   }));
 
   return {
-    projects: parsed.projects ?? [],
+    projects,
     tasks,
     members,
     activities: Array.isArray(parsed.activities) ? parsed.activities : [],
@@ -485,17 +502,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addTask = useCallback(
     (input: TaskInput): Task | null => {
-      if (!canCreateTask(currentUser)) {
+      const project = data.projects.find((p) => p.id === input.projectId) ?? null;
+      if (!canCreateTaskInProject(currentUser, project)) {
         deny();
         return null;
       }
       const actorId = currentUser?.id ?? 'mem_1';
       const nowIso = new Date().toISOString();
-      const safeAssigneeId = canAssignAnyMember(currentUser)
+      const safeAssigneeId = canAssignTaskInProject(currentUser, project)
         ? input.assigneeId
-        : input.assigneeId === actorId || input.assigneeId === null
-          ? input.assigneeId
-          : actorId;
+        : actorId;
 
       const newTask: Task = {
         id: generateId('task'),
@@ -520,14 +536,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(`Đã tạo "${newTask.title}"`);
       return newTask;
     },
-    [currentUser, data.tasks, deny, notify]
+    [currentUser, data.projects, data.tasks, deny, notify]
   );
 
   const updateTask = useCallback(
     (id: string, patch: Partial<Task>) => {
       const target = data.tasks.find((t) => t.id === id);
       if (!target) return;
-      if (!canEditTask(currentUser, target)) {
+      const project = data.projects.find((p) => p.id === target.projectId) ?? null;
+      if (!canEditTask(currentUser, target, project)) {
+        deny();
+        return;
+      }
+      if (
+        patch.assigneeId !== undefined &&
+        patch.assigneeId !== target.assigneeId &&
+        !canAssignTaskInProject(currentUser, project)
+      ) {
         deny();
         return;
       }
@@ -552,14 +577,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       notify('Đã lưu thay đổi công việc');
     },
-    [currentUser, data.tasks, deny, notify]
+    [currentUser, data.projects, data.tasks, deny, notify]
   );
 
   const deleteTask = useCallback(
     (id: string) => {
       const target = data.tasks.find((t) => t.id === id);
       if (!target) return;
-      if (!canDeleteTask(currentUser, target)) {
+      const project = data.projects.find((p) => p.id === target.projectId) ?? null;
+      if (!canDeleteTask(currentUser, target, project)) {
         deny();
         return;
       }
@@ -576,14 +602,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       notify('Đã xóa công việc', 'info');
     },
-    [currentUser, data.tasks, deny, notify]
+    [currentUser, data.projects, data.tasks, deny, notify]
   );
 
   const moveTaskStatus = useCallback(
     (id: string, newStatus: TaskStatus) => {
       const target = data.tasks.find((t) => t.id === id);
       if (!target || target.status === newStatus) return;
-      if (!canMoveTask(currentUser, target)) {
+      const project = data.projects.find((p) => p.id === target.projectId) ?? null;
+      if (!canMoveTask(currentUser, target, project)) {
         deny();
         return;
       }
@@ -608,7 +635,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       notify(`Đã chuyển sang "${STATUS_META[newStatus].label}"`);
     },
-    [currentUser, data.tasks, deny, notify]
+    [currentUser, data.projects, data.tasks, deny, notify]
   );
 
   const reorderTaskInColumn = useCallback(
@@ -617,7 +644,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const activeTask = data.tasks.find((t) => t.id === activeId);
       const overTask = data.tasks.find((t) => t.id === overId);
       if (!activeTask || !overTask || activeTask.status !== overTask.status) return;
-      if (!canMoveTask(currentUser, activeTask)) {
+      const project = data.projects.find((p) => p.id === activeTask.projectId) ?? null;
+      if (!canMoveTask(currentUser, activeTask, project)) {
         deny();
         return;
       }
@@ -649,12 +677,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const duplicateTask = useCallback(
     (taskId: string): Task | null => {
-      if (!canCreateTask(currentUser)) {
+      const source = data.tasks.find((t) => t.id === taskId);
+      if (!source) return null;
+      const project = data.projects.find((p) => p.id === source.projectId) ?? null;
+      if (!canCreateTaskInProject(currentUser, project)) {
         deny();
         return null;
       }
-      const source = data.tasks.find((t) => t.id === taskId);
-      if (!source) return null;
       const actorId = currentUser?.id ?? 'mem_1';
       const nowIso = new Date().toISOString();
       const cloned: Task = {
@@ -662,7 +691,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         id: generateId('task'),
         title: `${source.title} (Bản sao)`,
         createdById: actorId,
-        assigneeId: canAssignAnyMember(currentUser) ? source.assigneeId : actorId,
+        assigneeId: canAssignTaskInProject(currentUser, project)
+          ? source.assigneeId
+          : actorId,
         loggedMinutes: 0,
         comments: [],
         subtasks: source.subtasks.map((s) => ({
@@ -682,7 +713,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(`Đã nhân bản "${source.title}"`);
       return cloned;
     },
-    [currentUser, data.tasks, deny, notify]
+    [currentUser, data.projects, data.tasks, deny, notify]
   );
 
   const bulkUpdateTasks = useCallback(
@@ -690,7 +721,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const idSet = new Set(taskIds);
       const editableIds = new Set(
         data.tasks
-          .filter((t) => idSet.has(t.id) && canEditTask(currentUser, t))
+          .filter((t) => {
+            if (!idSet.has(t.id)) return false;
+            const proj = data.projects.find((p) => p.id === t.projectId) ?? null;
+            if (!canEditTask(currentUser, t, proj)) return false;
+            if (patch.assigneeId !== undefined && !canAssignTaskInProject(currentUser, proj)) {
+              return false;
+            }
+            return true;
+          })
           .map((t) => t.id)
       );
       if (editableIds.size === 0) {
@@ -713,7 +752,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       notify(`Đã cập nhật ${editableIds.size} công việc`);
     },
-    [currentUser, data.tasks, deny, notify]
+    [currentUser, data.projects, data.tasks, deny, notify]
   );
 
   const bulkDeleteTasks = useCallback(
@@ -721,7 +760,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const idSet = new Set(taskIds);
       const deletableIds = new Set(
         data.tasks
-          .filter((t) => idSet.has(t.id) && canDeleteTask(currentUser, t))
+          .filter((t) => {
+            if (!idSet.has(t.id)) return false;
+            const proj = data.projects.find((p) => p.id === t.projectId) ?? null;
+            return canDeleteTask(currentUser, t, proj);
+          })
           .map((t) => t.id)
       );
       if (deletableIds.size === 0) {
@@ -741,7 +784,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       notify(`Đã xóa ${deletableIds.size} công việc`, 'info');
     },
-    [currentUser, data.tasks, deny, notify]
+    [currentUser, data.projects, data.tasks, deny, notify]
   );
 
   const stopTimer = useCallback(() => {
@@ -749,9 +792,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const elapsedSec = Math.floor((Date.now() - activeTimer.startedAt) / 1000);
     const addedMinutes = elapsedSec >= 15 ? Math.max(1, Math.round(elapsedSec / 60)) : 0;
     const target = data.tasks.find((t) => t.id === activeTimer.taskId);
+    const project = target
+      ? data.projects.find((p) => p.id === target.projectId) ?? null
+      : null;
     setActiveTimer(null);
 
-    if (target && addedMinutes > 0 && canEditTask(currentUser, target)) {
+    if (target && addedMinutes > 0 && canEditTask(currentUser, target, project)) {
       const actorId = currentUser?.id ?? 'mem_1';
       setData((prev) => ({
         ...prev,
@@ -775,12 +821,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } else {
       notify('Đã dừng bấm giờ', 'info');
     }
-  }, [activeTimer, currentUser, data.tasks, notify]);
+  }, [activeTimer, currentUser, data.projects, data.tasks, notify]);
 
   const startTimer = useCallback(
     (taskId: string) => {
       const target = data.tasks.find((t) => t.id === taskId);
-      if (!target || !canEditTask(currentUser, target)) {
+      const project = target
+        ? data.projects.find((p) => p.id === target.projectId) ?? null
+        : null;
+      if (!target || !canEditTask(currentUser, target, project)) {
         deny();
         return;
       }
@@ -790,7 +839,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActiveTimer({ taskId, startedAt: Date.now() });
       notify(`Đang bấm giờ: "${target.title}"`, 'info');
     },
-    [activeTimer, currentUser, data.tasks, deny, notify, stopTimer]
+    [activeTimer, currentUser, data.projects, data.tasks, deny, notify, stopTimer]
   );
 
   const markNotificationsRead = useCallback((ids: string[]) => {
@@ -849,7 +898,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (taskId: string, subtaskId: string) => {
       const target = data.tasks.find((t) => t.id === taskId);
       if (!target) return;
-      if (!canEditTask(currentUser, target)) {
+      const project = data.projects.find((p) => p.id === target.projectId) ?? null;
+      if (!canEditTask(currentUser, target, project)) {
         deny();
         return;
       }
@@ -914,14 +964,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addProject = useCallback(
     (input: ProjectInput): Project | null => {
-      if (!canManageProjects(currentUser)) {
+      if (!canCreateProject(currentUser)) {
         deny();
         return null;
       }
       const actorId = currentUser?.id ?? 'mem_1';
+      const ownerId =
+        input.ownerId && canTransferProjectOwner(currentUser) ? input.ownerId : actorId;
+      const memberIds = Array.from(new Set([ownerId, ...(input.memberIds ?? [])]));
       const newProject: Project = {
         id: generateId('proj'),
-        ...input,
+        name: input.name,
+        description: input.description,
+        color: input.color,
+        ownerId,
+        memberIds,
         createdAt: new Date().toISOString(),
       };
       setData((prev) => ({
@@ -942,29 +999,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateProject = useCallback(
     (id: string, patch: Partial<ProjectInput>) => {
-      if (!canManageProjects(currentUser)) {
+      const target = data.projects.find((p) => p.id === id);
+      if (!target) return;
+      if (!canEditProject(currentUser, target)) {
         deny();
         return;
       }
+      const nextOwnerId =
+        patch.ownerId && canTransferProjectOwner(currentUser)
+          ? patch.ownerId
+          : target.ownerId;
+      const rawMembers = patch.memberIds ?? target.memberIds;
+      const nextMemberIds = Array.from(new Set([nextOwnerId, ...rawMembers]));
+
       setData((prev) => ({
         ...prev,
-        projects: prev.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+        projects: prev.projects.map((p) =>
+          p.id === id
+            ? {
+                ...p,
+                name: patch.name ?? p.name,
+                description: patch.description ?? p.description,
+                color: patch.color ?? p.color,
+                ownerId: nextOwnerId,
+                memberIds: nextMemberIds,
+              }
+            : p
+        ),
       }));
       notify('Đã cập nhật dự án');
     },
-    [currentUser, deny, notify]
+    [currentUser, data.projects, deny, notify]
   );
 
   const deleteProject = useCallback(
     (id: string) => {
-      if (!canDeleteProjects(currentUser)) {
+      const target = data.projects.find((p) => p.id === id);
+      if (!target) return;
+      if (!canDeleteProject(currentUser, target)) {
         deny();
         return;
       }
       const actorId = currentUser?.id ?? 'mem_1';
       setData((prev) => {
-        const target = prev.projects.find((p) => p.id === id);
-        if (!target) return prev;
         const remainingProjects = prev.projects.filter((p) => p.id !== id);
         const fallbackProjectId = remainingProjects[0]?.id ?? null;
         return {
@@ -986,7 +1063,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSelectedProjectId((curr) => (curr === id ? null : curr));
       notify('Đã xóa dự án (các công việc đã được chuyển về dự án mặc định)', 'info');
     },
-    [currentUser, deny, notify]
+    [currentUser, data.projects, deny, notify]
   );
 
   const addMember = useCallback(
@@ -1086,19 +1163,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const actorId = currentUser?.id ?? 'mem_1';
-      setData((prev) => ({
-        ...prev,
-        members: prev.members.filter((m) => m.id !== id),
-        tasks: prev.tasks.map((t) =>
-          t.assigneeId === id ? { ...t, assigneeId: null } : t
-        ),
-        activities: recordActivity(
-          prev.activities,
-          'đã xóa thành viên',
-          target.name,
-          actorId
-        ),
-      }));
+      setData((prev) => {
+        const remainingMembers = prev.members.filter((m) => m.id !== id);
+        const fallbackOwner =
+          remainingMembers.find((m) => m.accessRole === 'admin')?.id ??
+          remainingMembers[0]?.id ??
+          actorId;
+        return {
+          ...prev,
+          members: remainingMembers,
+          projects: prev.projects.map((p) => {
+            const nextOwnerId = p.ownerId === id ? fallbackOwner : p.ownerId;
+            const nextMemberIds = Array.from(
+              new Set([nextOwnerId, ...p.memberIds.filter((mid) => mid !== id)])
+            );
+            return { ...p, ownerId: nextOwnerId, memberIds: nextMemberIds };
+          }),
+          tasks: prev.tasks.map((t) =>
+            t.assigneeId === id ? { ...t, assigneeId: null } : t
+          ),
+          activities: recordActivity(
+            prev.activities,
+            'đã xóa thành viên',
+            target.name,
+            actorId
+          ),
+        };
+      });
       setFilters((prev) =>
         prev.assigneeId === id ? { ...prev, assigneeId: 'all' } : prev
       );

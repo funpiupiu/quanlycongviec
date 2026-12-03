@@ -21,7 +21,7 @@ import {
   STATUS_ORDER,
 } from '../utils/helpers';
 import {
-  canAssignAnyMember,
+  canAssignTaskInProject,
   canDeleteTask,
   canEditTask,
   canExportData,
@@ -81,14 +81,28 @@ export function ListView({ onSelectTask }: ListViewProps) {
   }, [filteredTasks, sortKey, sortAsc]);
 
   const editableVisibleIds = useMemo(
-    () => sortedTasks.filter((t) => canEditTask(currentUser, t)).map((t) => t.id),
-    [sortedTasks, currentUser]
+    () =>
+      sortedTasks
+        .filter((t) => {
+          const proj = projects.find((p) => p.id === t.projectId) ?? null;
+          return canEditTask(currentUser, t, proj);
+        })
+        .map((t) => t.id),
+    [sortedTasks, projects, currentUser]
   );
 
   const visibleSelectedIds = useMemo(() => {
     const visibleSet = new Set(editableVisibleIds);
     return selectedIds.filter((id) => visibleSet.has(id));
   }, [selectedIds, editableVisibleIds]);
+
+  const canBulkAssign =
+    visibleSelectedIds.length > 0 &&
+    visibleSelectedIds.every((id) => {
+      const t = sortedTasks.find((item) => item.id === id);
+      const proj = t ? projects.find((p) => p.id === t.projectId) ?? null : null;
+      return canAssignTaskInProject(currentUser, proj);
+    });
 
   const allSelected =
     editableVisibleIds.length > 0 &&
@@ -213,9 +227,9 @@ export function ListView({ onSelectTask }: ListViewProps) {
                   const overdue = isOverdue(task.dueDate, task.status);
                   const isDone = task.status === 'done';
                   const doneSubs = task.subtasks.filter((s) => s.completed).length;
-                  const allowEdit = canEditTask(currentUser, task);
-                  const allowMove = canMoveTask(currentUser, task);
-                  const allowDelete = canDeleteTask(currentUser, task);
+                  const allowEdit = canEditTask(currentUser, task, project);
+                  const allowMove = canMoveTask(currentUser, task, project);
+                  const allowDelete = canDeleteTask(currentUser, task, project);
                   const isChecked = visibleSelectedIds.includes(task.id);
 
                   return (
@@ -439,7 +453,7 @@ export function ListView({ onSelectTask }: ListViewProps) {
             ))}
           </select>
 
-          {canAssignAnyMember(currentUser) && (
+          {canBulkAssign && (
             <select
               value=""
               onChange={(e) => {

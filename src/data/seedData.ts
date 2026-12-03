@@ -55,6 +55,8 @@ export function createSeedData(): AppData {
       name: 'Phát triển Web App',
       description: 'Xây dựng nền tảng quản lý công việc thế hệ mới với React & TypeScript',
       color: '#6366f1',
+      ownerId: 'mem_1',
+      memberIds: ['mem_1', 'mem_2', 'mem_3'],
       createdAt: hoursAgo(240),
     },
     {
@@ -62,6 +64,8 @@ export function createSeedData(): AppData {
       name: 'Marketing & Tăng trưởng',
       description: 'Chiến dịch ra mắt sản phẩm, nội dung truyền thông và SEO',
       color: '#10b981',
+      ownerId: 'mem_2',
+      memberIds: ['mem_1', 'mem_2', 'mem_3', 'mem_4'],
       createdAt: hoursAgo(190),
     },
     {
@@ -69,6 +73,8 @@ export function createSeedData(): AppData {
       name: 'Vận hành & Cá nhân',
       description: 'Quy trình nội bộ, họp định kỳ và tối ưu hiệu suất làm việc',
       color: '#f59e0b',
+      ownerId: 'mem_1',
+      memberIds: ['mem_1', 'mem_2'],
       createdAt: hoursAgo(120),
     },
   ];

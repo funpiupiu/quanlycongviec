@@ -22,8 +22,9 @@ interface KanbanCardProps {
 
 export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProps) {
   const { projects, members, currentUser, activeTimer, moveTaskStatus } = useApp();
-  const canMove = canMoveTask(currentUser, task);
-  const canEdit = canEditTask(currentUser, task);
+  const project = projects.find((p) => p.id === task.projectId);
+  const canMove = canMoveTask(currentUser, task, project);
+  const canEdit = canEditTask(currentUser, task, project);
   const isTimerRunning = activeTimer?.taskId === task.id;
   const loggedMins = task.loggedMinutes ?? 0;
 
@@ -48,7 +49,6 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
     transition,
   };
 
-  const project = projects.find((p) => p.id === task.projectId);
   const assignee = members.find((m) => m.id === task.assigneeId);
   const priorityMeta = PRIORITY_META[task.priority];
 

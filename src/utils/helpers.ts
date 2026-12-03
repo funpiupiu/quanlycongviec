@@ -217,7 +217,8 @@ export const ACCESS_ROLE_META: Record<
   manager: {
     label: 'Quản lý dự án',
     shortLabel: 'Quản lý',
-    description: 'Tạo/sửa dự án, quản lý mọi công việc và thêm thành viên cấp thấp hơn.',
+    description:
+      'Tạo dự án mới (làm Chủ dự án); trong dự án mình làm chủ có quyền quản lý thành viên, giao việc và sửa việc của mọi người. Trong dự án của người khác chỉ làm việc của mình.',
     badgeClass:
       'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/60',
     dotClass: 'bg-indigo-500',
@@ -225,7 +226,8 @@ export const ACCESS_ROLE_META: Record<
   member: {
     label: 'Thành viên',
     shortLabel: 'Thành viên',
-    description: 'Tạo công việc và chỉnh sửa/cập nhật các việc được giao hoặc tự tạo.',
+    description:
+      'Chỉ thực hiện và cập nhật các nhiệm vụ được giao cho mình trong dự án tham gia.',
     badgeClass:
       'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60',
     dotClass: 'bg-emerald-500',

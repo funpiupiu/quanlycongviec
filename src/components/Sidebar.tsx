@@ -2,6 +2,7 @@ import {
   CalendarDays,
   CalendarRange,
   CheckSquare,
+  Crown,
   FolderKanban,
   LayoutDashboard,
   ListTodo,
@@ -16,7 +17,7 @@ import {
 import { useApp } from '../context/AppContext';
 import type { Project, ViewMode } from '../types/task';
 import { ACCESS_ROLE_META } from '../utils/helpers';
-import { canManageProjects } from '../utils/permissions';
+import { canCreateProject, canEditProject } from '../utils/permissions';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -140,7 +141,7 @@ export function Sidebar({
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             Dự án ({projects.length})
           </span>
-          {canManageProjects(currentUser) && (
+          {canCreateProject(currentUser) && (
             <button
               type="button"
               onClick={onCreateProject}
@@ -184,16 +185,21 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={() => handleSelectProject(project.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
                   <span
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: project.color }}
                   />
                   <span className="truncate">{project.name}</span>
+                  {project.ownerId === currentUser?.id && (
+                    <span title="Bạn là chủ dự án" className="shrink-0 text-amber-500">
+                      <Crown className="h-3 w-3" />
+                    </span>
+                  )}
                 </button>
                 <div className="ml-2 flex items-center gap-1">
-                  {canManageProjects(currentUser) && (
+                  {canEditProject(currentUser, project) && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -201,7 +207,7 @@ export function Sidebar({
                         onEditProject(project);
                       }}
                       className="hidden rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 group-hover:inline-flex dark:hover:bg-slate-700 dark:hover:text-slate-200"
-                      title="Chỉnh sửa dự án"
+                      title="Quản lý dự án & thành viên"
                     >
                       <Pencil className="h-3 w-3" />
                     </button>

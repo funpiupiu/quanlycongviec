@@ -131,6 +131,7 @@ function WorkspaceShell() {
             setTaskModal({ open: true, task: null, initialStatus: 'todo' })
           }
           onCreateMember={() => setMemberModal({ open: true, member: null })}
+          onEditProject={(project) => setProjectModal({ open: true, project })}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onSelectTask={(task) => setTaskModal({ open: true, task })}
         />

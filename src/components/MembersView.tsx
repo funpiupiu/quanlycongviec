@@ -17,7 +17,7 @@ import {
   PRIORITY_META,
 } from '../utils/helpers';
 import {
-  canAssignAnyMember,
+  canAssignTaskInProject,
   canDeleteMember,
   canEditMember,
   canManageMembers,
@@ -272,6 +272,10 @@ export function MembersView({
           <Shield className="h-4 w-4 text-indigo-500" />
           <span>Bảng phân quyền hệ thống (4 cấp độ)</span>
         </div>
+        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+          <strong>Quyền Chủ dự án:</strong> Chỉ <strong>Quản trị viên</strong> hoặc{' '}
+          <strong>Chủ dự án</strong> mới có quyền xóa dự án, thêm/bớt thành viên vào dự án, giao nhiệm vụ và cập nhật công việc của mọi người trong dự án đó. Các thành viên khác chỉ thao tác trên nhiệm vụ được giao cho mình.
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {ACCESS_ROLE_ORDER.map((r) => {
             const meta = ACCESS_ROLE_META[r];
@@ -327,7 +331,7 @@ export function MembersView({
                     </div>
                   </button>
 
-                  {canAssignAnyMember(currentUser) && (
+                  {canAssignTaskInProject(currentUser, project) && (
                     <select
                       value=""
                       onChange={(e) => {
@@ -338,11 +342,13 @@ export function MembersView({
                       className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
                       <option value="">+ Giao cho thành viên...</option>
-                      {members.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name} ({m.role})
-                        </option>
-                      ))}
+                      {members
+                        .filter((m) => !project || project.memberIds.includes(m.id))
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} ({m.role})
+                          </option>
+                        ))}
                     </select>
                   )}
                 </div>

@@ -401,7 +401,7 @@ export function TimelineView({ onSelectTask }: TimelineViewProps) {
                                 />
                               )}
 
-                              {canEditTask(currentUser, task) && (
+                              {canEditTask(currentUser, task, project) && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -419,7 +419,7 @@ export function TimelineView({ onSelectTask }: TimelineViewProps) {
                                 {task.title}
                               </span>
 
-                              {canEditTask(currentUser, task) && (
+                              {canEditTask(currentUser, task, project) && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -454,30 +454,33 @@ export function TimelineView({ onSelectTask }: TimelineViewProps) {
             </h3>
           </div>
           <div className="flex flex-wrap gap-2">
-            {unscheduledTasks.map((task) => (
-              <div
-                key={task.id}
-                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectTask(task)}
-                  className="font-semibold text-slate-700 hover:text-indigo-600 dark:text-slate-200"
+            {unscheduledTasks.map((task) => {
+              const proj = projects.find((p) => p.id === task.projectId) ?? null;
+              return (
+                <div
+                  key={task.id}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
                 >
-                  {task.title}
-                </button>
-                {canEditTask(currentUser, task) && (
                   <button
                     type="button"
-                    onClick={() => handleScheduleToday(task)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
+                    onClick={() => onSelectTask(task)}
+                    className="font-semibold text-slate-700 hover:text-indigo-600 dark:text-slate-200"
                   >
-                    <CalendarPlus className="h-3 w-3" />
-                    Đặt lịch hôm nay
+                    {task.title}
                   </button>
-                )}
-              </div>
-            ))}
+                  {canEditTask(currentUser, task, proj) && (
+                    <button
+                      type="button"
+                      onClick={() => handleScheduleToday(task)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
+                    >
+                      <CalendarPlus className="h-3 w-3" />
+                      Đặt lịch hôm nay
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

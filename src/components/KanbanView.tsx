@@ -20,7 +20,11 @@ import { Maximize2, Plus, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Task, TaskStatus } from '../types/task';
 import { STATUS_META, STATUS_ORDER } from '../utils/helpers';
-import { canAssignAnyMember, canCreateTask } from '../utils/permissions';
+import {
+  canAssignTaskInProject,
+  canCreateTask,
+  canCreateTaskInProject,
+} from '../utils/permissions';
 import { KanbanCard } from './KanbanCard';
 
 interface KanbanViewProps {
@@ -194,7 +198,12 @@ export function KanbanView({ onSelectTask, onCreateTaskInStatus }: KanbanViewPro
     reorderTaskInColumn,
     addTask,
   } = useApp();
-  const allowCreate = canCreateTask(currentUser);
+  const selectedProj = selectedProjectId
+    ? projects.find((p) => p.id === selectedProjectId) ?? null
+    : null;
+  const allowCreate = selectedProj
+    ? canCreateTaskInProject(currentUser, selectedProj)
+    : canCreateTask(currentUser);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
 
   const sensors = useSensors(
@@ -244,13 +253,16 @@ export function KanbanView({ onSelectTask, onCreateTaskInStatus }: KanbanViewPro
   };
 
   const handleQuickAdd = (status: TaskStatus, title: string) => {
+    const targetProject = selectedProj ?? projects[0] ?? null;
     addTask({
       title,
       description: '',
       status,
       priority: 'medium',
-      projectId: selectedProjectId ?? projects[0]?.id ?? '',
-      assigneeId: canAssignAnyMember(currentUser) ? null : currentUser?.id ?? null,
+      projectId: targetProject?.id ?? '',
+      assigneeId: canAssignTaskInProject(currentUser, targetProject)
+        ? null
+        : currentUser?.id ?? null,
       startDate: null,
       dueDate: null,
       estimatedHours: null,

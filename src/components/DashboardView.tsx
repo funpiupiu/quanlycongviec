@@ -5,6 +5,7 @@ import {
   CalendarRange,
   CheckCircle2,
   Clock,
+  Crown,
   FolderKanban,
   Layers,
   Timer,
@@ -360,6 +361,7 @@ export function DashboardView({ onSelectTask }: DashboardViewProps) {
                 projTasks.length > 0 ? Math.round((projDone / projTasks.length) * 100) : 0;
               const logged = projTasks.reduce((s, t) => s + (t.loggedMinutes ?? 0), 0);
               const estHours = projTasks.reduce((s, t) => s + (t.estimatedHours ?? 0), 0);
+              const owner = members.find((m) => m.id === proj.ownerId);
 
               return (
                 <button
@@ -390,9 +392,15 @@ export function DashboardView({ onSelectTask }: DashboardViewProps) {
                       style={{ width: `${projPct}%`, backgroundColor: proj.color }}
                     />
                   </div>
-                  <div className="mt-1.5 flex justify-between text-[11px] text-slate-400">
-                    <span>Đã làm: {formatDuration(logged)}</span>
-                    {estHours > 0 && <span>Ước tính: {estHours}g</span>}
+                  <div className="mt-1.5 flex flex-wrap justify-between gap-2 text-[11px] text-slate-400">
+                    <span className="inline-flex items-center gap-1">
+                      <Crown className="h-3 w-3 text-amber-500" />
+                      {owner?.name ?? 'Chủ dự án'} • {proj.memberIds.length} thành viên
+                    </span>
+                    <span>
+                      Đã làm: {formatDuration(logged)}
+                      {estHours > 0 ? ` / ${estHours}g` : ''}
+                    </span>
                   </div>
                 </button>
               );

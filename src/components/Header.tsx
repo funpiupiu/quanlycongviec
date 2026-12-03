@@ -10,12 +10,15 @@ import {
   RotateCcw,
   Upload,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { Task, ViewMode } from '../types/task';
+import type { Project, Task, ViewMode } from '../types/task';
 import { exportTasksToCSV, formatTimerClock } from '../utils/helpers';
 import {
   canCreateTask,
+  canCreateTaskInProject,
+  canEditProject,
   canExportData,
   canImportOrResetData,
   canManageMembers,
@@ -26,6 +29,7 @@ interface HeaderProps {
   onOpenSidebar: () => void;
   onCreateTask: () => void;
   onCreateMember: () => void;
+  onEditProject: (project: Project) => void;
   onOpenCommandPalette: () => void;
   onSelectTask: (task: Task) => void;
 }
@@ -43,6 +47,7 @@ export function Header({
   onOpenSidebar,
   onCreateTask,
   onCreateMember,
+  onEditProject,
   onOpenCommandPalette,
   onSelectTask,
 }: HeaderProps) {
@@ -130,13 +135,29 @@ export function Header({
               {VIEW_TITLES[activeView]}
             </h1>
             {selectedProject && (
-              <span className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: selectedProject.color }}
-                />
-                {selectedProject.name}
-              </span>
+              <>
+                <span className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700 sm:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: selectedProject.color }}
+                  />
+                  {selectedProject.name}
+                  <span className="text-slate-400">
+                    ({selectedProject.memberIds.length})
+                  </span>
+                </span>
+                {canEditProject(currentUser, selectedProject) && (
+                  <button
+                    type="button"
+                    onClick={() => onEditProject(selectedProject)}
+                    className="hidden items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 md:inline-flex dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    title="Quản lý thành viên & cài đặt dự án"
+                  >
+                    <Users className="h-3 w-3 text-indigo-500" />
+                    Thành viên dự án
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -194,7 +215,9 @@ export function Header({
           </button>
         )}
 
-        {canCreateTask(currentUser) && (
+        {(selectedProject
+          ? canCreateTaskInProject(currentUser, selectedProject)
+          : canCreateTask(currentUser)) && (
           <button
             type="button"
             onClick={onCreateTask}
