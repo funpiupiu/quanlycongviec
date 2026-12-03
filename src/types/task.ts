@@ -2,7 +2,7 @@ export type TaskStatus = 'todo' | 'in_progress' | 'review' | 'done';
 
 export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
-export type ViewMode = 'dashboard' | 'kanban' | 'list' | 'calendar';
+export type ViewMode = 'dashboard' | 'kanban' | 'list' | 'timeline' | 'calendar' | 'members';
 
 export interface Subtask {
   id: string;
@@ -25,6 +25,7 @@ export interface Task {
   priority: TaskPriority;
   projectId: string;
   assigneeId: string | null;
+  startDate?: string | null; // YYYY-MM-DD
   dueDate: string | null; // YYYY-MM-DD
   estimatedHours: number | null;
   tags: string[];
@@ -47,6 +48,7 @@ export interface Member {
   id: string;
   name: string;
   role: string;
+  email?: string;
   initials: string;
   color: string; // tailwind bg class or hex
 }

@@ -4,11 +4,13 @@
 
 ## Tính năng nổi bật
 
-- **4 chế độ xem linh hoạt**:
+- **6 chế độ làm việc linh hoạt**:
   - **Tổng quan (Dashboard)**: Thẻ KPI (Tổng công việc, Đang thực hiện, Hoàn thành, Quá hạn), biểu đồ vòng tròn tiến độ, phân bổ theo trạng thái & độ ưu tiên, danh sách việc sắp đến hạn và nhật ký hoạt động.
   - **Bảng Kanban**: Kéo thả mượt mà giữa 4 cột (`Cần làm`, `Đang làm`, `Chờ duyệt`, `Hoàn thành`) với `@dnd-kit`, thanh tiến độ việc con (subtasks), nhãn ưu tiên, hạn chót và menu chuyển nhanh trên di động.
   - **Danh sách (List View)**: Bảng chi tiết có sắp xếp theo tiêu đề, trạng thái, độ ưu tiên, hạn chót; đánh dấu hoàn thành nhanh.
-  - **Lịch biểu (Calendar View)**: Lịch tháng tiếng Việt (T2 – CN), hiển thị công việc theo ngày hết hạn và cho phép tạo nhanh công việc trực tiếp trên từng ngày.
+  - **Timeline (Gantt)**: Biểu đồ lộ trình công việc theo ngày (`2 tuần`, `1 tháng`, `2 tháng`), nhóm theo dự án hoặc thành viên, dời lịch nhanh ±1 ngày và đặt lịch cho việc chưa có ngày.
+  - **Lịch biểu (Calendar View)**: Lịch Tháng & Tuần tiếng Việt (`T2` – `CN`), hiển thị công việc nhiều ngày liên tục, xem tất cả việc trong ngày và tạo nhanh công việc trực tiếp trên từng ngày.
+  - **Quản lý thành viên**: Thêm/sửa/xóa thành viên (tên, vai trò, email, màu đại diện), theo dõi khối lượng công việc và giao nhanh việc chưa có người phụ trách.
 - **Quản lý đa dự án & Thành viên**: Tạo/sửa/xóa dự án với màu nhận diện riêng, lọc theo từng dự án hoặc xem tất cả.
 - **Chi tiết công việc phong phú**: Subtasks có thanh tiến độ, bình luận, gắn nhiều nhãn (tags), ước tính giờ làm, hạn chót.
 - **Tìm kiếm & Bộ lọc thông minh**: Tìm kiếm tức thì (`Ctrl+K`), lọc theo độ ưu tiên, trạng thái, thành viên, nhãn và công việc quá hạn.

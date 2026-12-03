@@ -1,0 +1,285 @@
+import {
+  ArrowRight,
+  Briefcase,
+  Mail,
+  Pencil,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import type { Member, Task } from '../types/task';
+import { isOverdue, PRIORITY_META } from '../utils/helpers';
+
+interface MembersViewProps {
+  onCreateMember: () => void;
+  onEditMember: (member: Member) => void;
+  onSelectTask: (task: Task) => void;
+}
+
+export function MembersView({
+  onCreateMember,
+  onEditMember,
+  onSelectTask,
+}: MembersViewProps) {
+  const {
+    members,
+    tasks,
+    projects,
+    deleteMember,
+    updateTask,
+    setFilters,
+    setActiveView,
+  } = useApp();
+
+  const unassignedTasks = tasks.filter((t) => !t.assigneeId);
+  const assignedCount = tasks.length - unassignedTasks.length;
+
+  const handleViewMemberTasks = (memberId: string) => {
+    setFilters((prev) => ({ ...prev, assigneeId: memberId }));
+    setActiveView('kanban');
+  };
+
+  return (
+    <div className="space-y-6 p-4 lg:p-6">
+      {/* Summary Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xl font-bold text-slate-900 dark:text-white">
+                {members.length}
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">Thành viên</div>
+            </div>
+          </div>
+
+          <div className="h-8 w-px bg-slate-200 dark:bg-slate-800" />
+
+          <div>
+            <div className="text-xl font-bold text-slate-900 dark:text-white">
+              {assignedCount}
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Việc đã giao</div>
+          </div>
+
+          <div className="h-8 w-px bg-slate-200 dark:bg-slate-800" />
+
+          <div>
+            <div
+              className={`text-xl font-bold ${
+                unassignedTasks.length > 0
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-slate-900 dark:text-white'
+              }`}
+            >
+              {unassignedTasks.length}
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Việc chưa giao</div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onCreateMember}
+          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
+        >
+          <UserPlus className="h-4 w-4" />
+          Thêm thành viên
+        </button>
+      </div>
+
+      {/* Member Cards Grid */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {members.map((member) => {
+          const memberTasks = tasks.filter((t) => t.assigneeId === member.id);
+          const total = memberTasks.length;
+          const inProgress = memberTasks.filter((t) => t.status === 'in_progress').length;
+          const done = memberTasks.filter((t) => t.status === 'done').length;
+          const overdue = memberTasks.filter((t) => isOverdue(t.dueDate, t.status)).length;
+          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+          return (
+            <div
+              key={member.id}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold text-white shadow-xs"
+                      style={{ backgroundColor: member.color }}
+                    >
+                      {member.initials}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="truncate text-base font-bold text-slate-900 dark:text-white">
+                        {member.name}
+                      </h3>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                        <Briefcase className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{member.role}</span>
+                      </div>
+                      {member.email && (
+                        <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+                          <Mail className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{member.email}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onEditMember(member)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                      title="Chỉnh sửa thành viên"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Xóa thành viên "${member.name}"? Các công việc đang giao cho họ sẽ chuyển sang Chưa giao.`
+                          )
+                        ) {
+                          deleteMember(member.id);
+                        }
+                      }}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                      title="Xóa thành viên"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Workload Stats */}
+                <div className="mt-5 grid grid-cols-4 gap-2 rounded-xl bg-slate-50 p-3 text-center dark:bg-slate-800/50">
+                  <div>
+                    <div className="text-sm font-bold text-slate-900 dark:text-white">
+                      {total}
+                    </div>
+                    <div className="text-[10px] text-slate-500">Tổng</div>
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-blue-600 dark:text-blue-400">
+                      {inProgress}
+                    </div>
+                    <div className="text-[10px] text-slate-500">Đang làm</div>
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                      {done}
+                    </div>
+                    <div className="text-[10px] text-slate-500">Xong</div>
+                  </div>
+                  <div>
+                    <div
+                      className={`text-sm font-bold ${
+                        overdue > 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      {overdue}
+                    </div>
+                    <div className="text-[10px] text-slate-500">Quá hạn</div>
+                  </div>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="mt-3 space-y-1">
+                  <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Tỷ lệ hoàn thành</span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      {pct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleViewMemberTasks(member.id)}
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40"
+              >
+                <span>Xem công việc của {member.name}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Unassigned Tasks Quick Assignment */}
+      {unassignedTasks.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">
+            Công việc chưa giao ({unassignedTasks.length})
+          </h2>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {unassignedTasks.map((task) => {
+              const project = projects.find((p) => p.id === task.projectId);
+              const priorityMeta = PRIORITY_META[task.priority];
+              return (
+                <div
+                  key={task.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectTask(task)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="truncate text-sm font-semibold text-slate-800 hover:text-indigo-600 dark:text-slate-100">
+                      {task.title}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
+                      {project && <span>{project.name}</span>}
+                      <span
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${priorityMeta.badgeClass}`}
+                      >
+                        {priorityMeta.label}
+                      </span>
+                    </div>
+                  </button>
+
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        updateTask(task.id, { assigneeId: e.target.value });
+                      }
+                    }}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <option value="">+ Giao cho thành viên...</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} ({m.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

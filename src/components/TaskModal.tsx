@@ -24,6 +24,7 @@ import {
 interface TaskModalProps {
   task?: Task | null;
   initialStatus?: TaskStatus;
+  initialStartDate?: string | null;
   initialDueDate?: string | null;
   initialProjectId?: string;
   onClose: () => void;
@@ -32,6 +33,7 @@ interface TaskModalProps {
 export function TaskModal({
   task,
   initialStatus = 'todo',
+  initialStartDate = null,
   initialDueDate = null,
   initialProjectId,
   onClose,
@@ -56,6 +58,9 @@ export function TaskModal({
     task?.projectId ?? initialProjectId ?? selectedProjectId ?? projects[0]?.id ?? ''
   );
   const [assigneeId, setAssigneeId] = useState<string>(task?.assigneeId ?? '');
+  const [startDate, setStartDate] = useState<string>(
+    task?.startDate ?? initialStartDate ?? ''
+  );
   const [dueDate, setDueDate] = useState<string>(task?.dueDate ?? initialDueDate ?? '');
   const [estimatedHours, setEstimatedHours] = useState<string>(
     task?.estimatedHours != null ? String(task.estimatedHours) : ''
@@ -117,6 +122,7 @@ export function TaskModal({
       priority,
       projectId: projectId || projects[0]?.id || '',
       assigneeId: assigneeId || null,
+      startDate: startDate || null,
       dueDate: dueDate || null,
       estimatedHours:
         parsedHours !== null && !Number.isNaN(parsedHours) ? parsedHours : null,
@@ -436,29 +442,53 @@ export function TaskModal({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
-                      Hạn chót
+                      Ngày bắt đầu
                     </label>
                     <input
                       type="date"
-                      value={dueDate}
-                      onChange={(e) => setDueDate(e.target.value)}
+                      value={startDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setStartDate(val);
+                        if (val && dueDate && val > dueDate) {
+                          setDueDate(val);
+                        }
+                      }}
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
-                      Ước tính (giờ)
+                      Hạn chót
                     </label>
                     <input
-                      type="number"
-                      min="0"
-                      step="0.5"
-                      value={estimatedHours}
-                      onChange={(e) => setEstimatedHours(e.target.value)}
-                      placeholder="VD: 4"
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setDueDate(val);
+                        if (val && startDate && val < startDate) {
+                          setStartDate(val);
+                        }
+                      }}
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Ước tính (giờ)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={estimatedHours}
+                    onChange={(e) => setEstimatedHours(e.target.value)}
+                    placeholder="VD: 4"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
                 </div>
 
                 {/* Tags */}

@@ -1,4 +1,4 @@
-import type { TaskPriority, TaskStatus } from '../types/task';
+import type { Task, TaskPriority, TaskStatus } from '../types/task';
 
 export const STATUS_ORDER: TaskStatus[] = ['todo', 'in_progress', 'review', 'done'];
 
@@ -173,4 +173,34 @@ export function isDueSoon(dueDate: string | null, status: TaskStatus): boolean {
   const todayStr = toISODate(new Date());
   const soonStr = toISODate(addDays(new Date(), 3));
   return dueDate >= todayStr && dueDate <= soonStr;
+}
+
+export function getInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'TV';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  const lastTwo = words.slice(-2);
+  return (lastTwo[0][0] + lastTwo[1][0]).toUpperCase();
+}
+
+export function parseISODate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+export function diffDays(startISO: string, endISO: string): number {
+  const s = parseISODate(startISO).getTime();
+  const e = parseISODate(endISO).getTime();
+  return Math.round((e - s) / 86400000);
+}
+
+export function getEffectiveDateRange(task: Task): { start: string; end: string } | null {
+  const s = task.startDate ?? null;
+  const e = task.dueDate ?? null;
+  if (s && e) {
+    return s <= e ? { start: s, end: e } : { start: e, end: s };
+  }
+  if (e) return { start: e, end: e };
+  if (s) return { start: s, end: s };
+  return null;
 }

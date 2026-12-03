@@ -18,7 +18,7 @@ import type {
   ToastMessage,
   ViewMode,
 } from '../types/task';
-import { generateId, isOverdue, STATUS_META, toISODate } from '../utils/helpers';
+import { generateId, getInitials, isOverdue, STATUS_META, toISODate } from '../utils/helpers';
 
 const DATA_STORAGE_KEY = 'qlcv_pro_data_v1';
 const THEME_STORAGE_KEY = 'qlcv_pro_theme';
@@ -39,6 +39,7 @@ export interface TaskInput {
   priority: Task['priority'];
   projectId: string;
   assigneeId: string | null;
+  startDate?: string | null;
   dueDate: string | null;
   estimatedHours: number | null;
   tags: string[];
@@ -48,6 +49,13 @@ export interface TaskInput {
 export interface ProjectInput {
   name: string;
   description: string;
+  color: string;
+}
+
+export interface MemberInput {
+  name: string;
+  role: string;
+  email?: string;
   color: string;
 }
 
@@ -80,6 +88,9 @@ interface AppContextValue {
   addProject: (input: ProjectInput) => Project;
   updateProject: (id: string, patch: Partial<ProjectInput>) => void;
   deleteProject: (id: string) => void;
+  addMember: (input: MemberInput) => Member;
+  updateMember: (id: string, patch: Partial<MemberInput>) => void;
+  deleteMember: (id: string) => void;
   exportDataJSON: () => void;
   importDataJSON: (jsonString: string) => boolean;
   resetToSeedData: () => void;
@@ -99,7 +110,10 @@ function loadInitialData(): AppData {
       ) {
         return {
           projects: parsed.projects,
-          tasks: parsed.tasks,
+          tasks: parsed.tasks.map((t) => ({
+            ...t,
+            startDate: t.startDate ?? null,
+          })),
           members: parsed.members,
           activities: Array.isArray(parsed.activities) ? parsed.activities : [],
         };
@@ -387,6 +401,71 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  const addMember = useCallback(
+    (input: MemberInput): Member => {
+      const newMember: Member = {
+        id: generateId('mem'),
+        name: input.name.trim(),
+        role: input.role.trim() || 'Thành viên',
+        email: input.email?.trim() || undefined,
+        initials: getInitials(input.name),
+        color: input.color,
+      };
+      setData((prev) => ({
+        ...prev,
+        members: [...prev.members, newMember],
+        activities: recordActivity(prev.activities, 'đã thêm thành viên', newMember.name),
+      }));
+      notify(`Đã thêm thành viên "${newMember.name}"`);
+      return newMember;
+    },
+    [notify]
+  );
+
+  const updateMember = useCallback(
+    (id: string, patch: Partial<MemberInput>) => {
+      setData((prev) => ({
+        ...prev,
+        members: prev.members.map((m) => {
+          if (m.id !== id) return m;
+          const nextName = patch.name !== undefined ? patch.name.trim() : m.name;
+          return {
+            ...m,
+            ...patch,
+            name: nextName,
+            role: patch.role !== undefined ? patch.role.trim() || 'Thành viên' : m.role,
+            email: patch.email !== undefined ? patch.email.trim() || undefined : m.email,
+            initials: getInitials(nextName),
+          };
+        }),
+      }));
+      notify('Đã cập nhật thông tin thành viên');
+    },
+    [notify]
+  );
+
+  const deleteMember = useCallback(
+    (id: string) => {
+      setData((prev) => {
+        const target = prev.members.find((m) => m.id === id);
+        if (!target) return prev;
+        return {
+          ...prev,
+          members: prev.members.filter((m) => m.id !== id),
+          tasks: prev.tasks.map((t) =>
+            t.assigneeId === id ? { ...t, assigneeId: null } : t
+          ),
+          activities: recordActivity(prev.activities, 'đã xóa thành viên', target.name),
+        };
+      });
+      setFilters((prev) =>
+        prev.assigneeId === id ? { ...prev, assigneeId: 'all' } : prev
+      );
+      notify('Đã xóa thành viên (các công việc đã chuyển sang Chưa giao)', 'info');
+    },
+    [notify]
+  );
+
   const exportDataJSON = useCallback(() => {
     const json = JSON.stringify(data, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
@@ -493,6 +572,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     addProject,
     updateProject,
     deleteProject,
+    addMember,
+    updateMember,
+    deleteMember,
     exportDataJSON,
     importDataJSON,
     resetToSeedData,

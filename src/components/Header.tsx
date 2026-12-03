@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Search,
   Upload,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -15,6 +16,7 @@ import type { ViewMode } from '../types/task';
 interface HeaderProps {
   onOpenSidebar: () => void;
   onCreateTask: () => void;
+  onCreateMember: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
 }
 
@@ -22,10 +24,17 @@ const VIEW_TITLES: Record<ViewMode, string> = {
   dashboard: 'Tổng quan hiệu suất',
   kanban: 'Bảng Kanban',
   list: 'Danh sách công việc',
+  timeline: 'Timeline — Lộ trình công việc',
   calendar: 'Lịch biểu công việc',
+  members: 'Quản lý thành viên',
 };
 
-export function Header({ onOpenSidebar, onCreateTask, searchInputRef }: HeaderProps) {
+export function Header({
+  onOpenSidebar,
+  onCreateTask,
+  onCreateMember,
+  searchInputRef,
+}: HeaderProps) {
   const {
     activeView,
     projects,
@@ -123,6 +132,17 @@ export function Header({ onOpenSidebar, onCreateTask, searchInputRef }: HeaderPr
             </button>
           )}
         </div>
+
+        {activeView === 'members' && (
+          <button
+            type="button"
+            onClick={onCreateMember}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span className="hidden sm:inline">Thêm thành viên</span>
+          </button>
+        )}
 
         <button
           type="button"

@@ -5,17 +5,21 @@ import { FilterBar } from './components/FilterBar';
 import { Header } from './components/Header';
 import { KanbanView } from './components/KanbanView';
 import { ListView } from './components/ListView';
+import { MemberModal } from './components/MemberModal';
+import { MembersView } from './components/MembersView';
 import { ProjectModal } from './components/ProjectModal';
 import { Sidebar } from './components/Sidebar';
 import { TaskModal } from './components/TaskModal';
+import { TimelineView } from './components/TimelineView';
 import { ToastContainer } from './components/ToastContainer';
 import { AppProvider, useApp } from './context/AppContext';
-import type { Project, Task, TaskStatus } from './types/task';
+import type { Member, Project, Task, TaskStatus } from './types/task';
 
 interface TaskModalState {
   open: boolean;
   task?: Task | null;
   initialStatus?: TaskStatus;
+  initialStartDate?: string | null;
   initialDueDate?: string | null;
 }
 
@@ -24,11 +28,17 @@ interface ProjectModalState {
   project?: Project | null;
 }
 
+interface MemberModalState {
+  open: boolean;
+  member?: Member | null;
+}
+
 function WorkspaceShell() {
   const { activeView, tasks } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [taskModal, setTaskModal] = useState<TaskModalState>({ open: false });
   const [projectModal, setProjectModal] = useState<ProjectModalState>({ open: false });
+  const [memberModal, setMemberModal] = useState<MemberModalState>({ open: false });
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Sync live task if modal is open and comments/subtasks change
@@ -54,11 +64,18 @@ function WorkspaceShell() {
       if (e.key === 'Escape') {
         setTaskModal({ open: false });
         setProjectModal({ open: false });
+        setMemberModal({ open: false });
         setSidebarOpen(false);
         return;
       }
 
-      if (!isTyping && e.key.toLowerCase() === 'n' && !taskModal.open && !projectModal.open) {
+      if (
+        !isTyping &&
+        e.key.toLowerCase() === 'n' &&
+        !taskModal.open &&
+        !projectModal.open &&
+        !memberModal.open
+      ) {
         e.preventDefault();
         setTaskModal({ open: true, task: null, initialStatus: 'todo' });
       }
@@ -66,7 +83,7 @@ function WorkspaceShell() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [taskModal.open, projectModal.open]);
+  }, [taskModal.open, projectModal.open, memberModal.open]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -83,10 +100,11 @@ function WorkspaceShell() {
           onCreateTask={() =>
             setTaskModal({ open: true, task: null, initialStatus: 'todo' })
           }
+          onCreateMember={() => setMemberModal({ open: true, member: null })}
           searchInputRef={searchInputRef}
         />
 
-        {activeView !== 'dashboard' && <FilterBar />}
+        {activeView !== 'dashboard' && activeView !== 'members' && <FilterBar />}
 
         <main className="flex-1 overflow-y-auto">
           {activeView === 'dashboard' && (
@@ -105,6 +123,9 @@ function WorkspaceShell() {
           {activeView === 'list' && (
             <ListView onSelectTask={(task) => setTaskModal({ open: true, task })} />
           )}
+          {activeView === 'timeline' && (
+            <TimelineView onSelectTask={(task) => setTaskModal({ open: true, task })} />
+          )}
           {activeView === 'calendar' && (
             <CalendarView
               onSelectTask={(task) => setTaskModal({ open: true, task })}
@@ -113,9 +134,17 @@ function WorkspaceShell() {
                   open: true,
                   task: null,
                   initialStatus: 'todo',
+                  initialStartDate: isoDate,
                   initialDueDate: isoDate,
                 })
               }
+            />
+          )}
+          {activeView === 'members' && (
+            <MembersView
+              onCreateMember={() => setMemberModal({ open: true, member: null })}
+              onEditMember={(member) => setMemberModal({ open: true, member })}
+              onSelectTask={(task) => setTaskModal({ open: true, task })}
             />
           )}
         </main>
@@ -125,6 +154,7 @@ function WorkspaceShell() {
         <TaskModal
           task={activeModalTask}
           initialStatus={taskModal.initialStatus}
+          initialStartDate={taskModal.initialStartDate}
           initialDueDate={taskModal.initialDueDate}
           onClose={() => setTaskModal({ open: false })}
         />
@@ -134,6 +164,13 @@ function WorkspaceShell() {
         <ProjectModal
           project={projectModal.project}
           onClose={() => setProjectModal({ open: false })}
+        />
+      )}
+
+      {memberModal.open && (
+        <MemberModal
+          member={memberModal.member}
+          onClose={() => setMemberModal({ open: false })}
         />
       )}
 

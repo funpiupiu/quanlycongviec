@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  CalendarRange,
   CheckSquare,
   FolderKanban,
   LayoutDashboard,
@@ -8,6 +9,7 @@ import {
   Pencil,
   Plus,
   Sun,
+  Users,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -24,7 +26,9 @@ const NAV_ITEMS: { id: ViewMode; label: string; icon: typeof LayoutDashboard }[]
   { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
   { id: 'kanban', label: 'Bảng Kanban', icon: FolderKanban },
   { id: 'list', label: 'Danh sách', icon: ListTodo },
+  { id: 'timeline', label: 'Timeline', icon: CalendarRange },
   { id: 'calendar', label: 'Lịch biểu', icon: CalendarDays },
+  { id: 'members', label: 'Thành viên', icon: Users },
 ];
 
 export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: SidebarProps) {
@@ -33,6 +37,7 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
     setActiveView,
     projects,
     tasks,
+    members,
     selectedProjectId,
     setSelectedProjectId,
     theme,
@@ -102,7 +107,7 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                 </span>
-                {item.id === 'kanban' && (
+                {(item.id === 'kanban' || item.id === 'members') && (
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                       isActive
@@ -110,7 +115,7 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
                         : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                     }`}
                   >
-                    {totalOpenTasks}
+                    {item.id === 'kanban' ? totalOpenTasks : members.length}
                   </span>
                 )}
               </button>
