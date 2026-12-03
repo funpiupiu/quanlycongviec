@@ -2,7 +2,14 @@ export type TaskStatus = 'todo' | 'in_progress' | 'review' | 'done';
 
 export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
-export type ViewMode = 'dashboard' | 'kanban' | 'list' | 'timeline' | 'calendar' | 'members';
+export type ViewMode =
+  | 'today'
+  | 'dashboard'
+  | 'kanban'
+  | 'list'
+  | 'timeline'
+  | 'calendar'
+  | 'members';
 
 export type AccessRole = 'admin' | 'manager' | 'member' | 'viewer';
 

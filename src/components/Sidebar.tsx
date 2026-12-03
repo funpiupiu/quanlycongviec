@@ -1,4 +1,5 @@
 import {
+  CalendarCheck,
   CalendarDays,
   CalendarRange,
   CheckSquare,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Project, ViewMode } from '../types/task';
-import { ACCESS_ROLE_META } from '../utils/helpers';
+import { ACCESS_ROLE_META, isOverdue, toISODate } from '../utils/helpers';
 import { canCreateProject, canEditProject } from '../utils/permissions';
 
 interface SidebarProps {
@@ -28,6 +29,7 @@ interface SidebarProps {
 }
 
 const NAV_ITEMS: { id: ViewMode; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: 'today', label: 'Hôm nay', icon: CalendarCheck },
   { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
   { id: 'kanban', label: 'Bảng Kanban', icon: FolderKanban },
   { id: 'list', label: 'Danh sách', icon: ListTodo },
@@ -58,6 +60,15 @@ export function Sidebar({
   } = useApp();
 
   const totalOpenTasks = tasks.filter((t) => t.status !== 'done').length;
+  const todayISO = toISODate(new Date());
+  const myFocusTasks = tasks.filter(
+    (t) =>
+      t.status !== 'done' &&
+      (!currentUser || t.assigneeId === currentUser.id) &&
+      (t.dueDate === todayISO || isOverdue(t.dueDate, t.status))
+  );
+  const myFocusCount = myFocusTasks.length;
+  const hasFocusOverdue = myFocusTasks.some((t) => isOverdue(t.dueDate, t.status));
 
   const handleSelectView = (view: ViewMode) => {
     setActiveView(view);
@@ -120,15 +131,21 @@ export function Sidebar({
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                 </span>
-                {(item.id === 'kanban' || item.id === 'members') && (
+                {(item.id === 'today' || item.id === 'kanban' || item.id === 'members') && (
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                      isActive
-                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-200'
-                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                      item.id === 'today' && hasFocusOverdue
+                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                        : isActive
+                          ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-200'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                     }`}
                   >
-                    {item.id === 'kanban' ? totalOpenTasks : members.length}
+                    {item.id === 'today'
+                      ? myFocusCount
+                      : item.id === 'kanban'
+                        ? totalOpenTasks
+                        : members.length}
                   </span>
                 )}
               </button>

@@ -9,8 +9,10 @@ import { KanbanView } from './components/KanbanView';
 import { ListView } from './components/ListView';
 import { MemberModal } from './components/MemberModal';
 import { MembersView } from './components/MembersView';
+import { MyDayView } from './components/MyDayView';
 import { ProfileModal } from './components/ProfileModal';
 import { ProjectModal } from './components/ProjectModal';
+import { QuickReportModal } from './components/QuickReportModal';
 import { Sidebar } from './components/Sidebar';
 import { TaskModal } from './components/TaskModal';
 import { TimelineView } from './components/TimelineView';
@@ -45,6 +47,7 @@ function WorkspaceShell() {
   const [memberModal, setMemberModal] = useState<MemberModalState>({ open: false });
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   // Sync live task if modal is open and comments/subtasks/timer change
   const activeModalTask = taskModal.task
@@ -71,6 +74,7 @@ function WorkspaceShell() {
       if (e.key === 'Escape') {
         setCommandPaletteOpen(false);
         setProfileModalOpen(false);
+        setReportModalOpen(false);
         setTaskModal({ open: false });
         setProjectModal({ open: false });
         setMemberModal({ open: false });
@@ -87,7 +91,8 @@ function WorkspaceShell() {
         !projectModal.open &&
         !memberModal.open &&
         !commandPaletteOpen &&
-        !profileModalOpen
+        !profileModalOpen &&
+        !reportModalOpen
       ) {
         e.preventDefault();
         setTaskModal({ open: true, task: null, initialStatus: 'todo' });
@@ -103,6 +108,7 @@ function WorkspaceShell() {
     memberModal.open,
     commandPaletteOpen,
     profileModalOpen,
+    reportModalOpen,
   ]);
 
   if (authLoading) {
@@ -141,15 +147,25 @@ function WorkspaceShell() {
           }
           onEditProject={(project) => setProjectModal({ open: true, project })}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onOpenReport={() => setReportModalOpen(true)}
           onSelectTask={(task) => setTaskModal({ open: true, task })}
         />
 
-        {activeView !== 'dashboard' && activeView !== 'members' && <FilterBar />}
+        {activeView !== 'today' &&
+          activeView !== 'dashboard' &&
+          activeView !== 'members' && <FilterBar />}
 
         <main className="flex-1 overflow-y-auto">
+          {activeView === 'today' && (
+            <MyDayView
+              onSelectTask={(task) => setTaskModal({ open: true, task })}
+              onOpenReport={() => setReportModalOpen(true)}
+            />
+          )}
           {activeView === 'dashboard' && (
             <DashboardView
               onSelectTask={(task) => setTaskModal({ open: true, task })}
+              onOpenReport={() => setReportModalOpen(true)}
             />
           )}
           {activeView === 'kanban' && (
@@ -197,7 +213,12 @@ function WorkspaceShell() {
             setTaskModal({ open: true, task: null, initialStatus: 'todo' })
           }
           onOpenProfile={() => setProfileModalOpen(true)}
+          onOpenReport={() => setReportModalOpen(true)}
         />
+      )}
+
+      {reportModalOpen && (
+        <QuickReportModal onClose={() => setReportModalOpen(false)} />
       )}
 
       {profileModalOpen && (

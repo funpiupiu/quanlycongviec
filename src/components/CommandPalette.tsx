@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  CalendarCheck,
   CalendarDays,
   CalendarRange,
   FileSpreadsheet,
+  FileText,
   FolderKanban,
   LayoutDashboard,
   ListTodo,
@@ -27,6 +29,7 @@ interface CommandPaletteProps {
   onSelectTask: (task: Task) => void;
   onCreateTask: () => void;
   onOpenProfile: () => void;
+  onOpenReport: () => void;
 }
 
 interface PaletteItem {
@@ -43,6 +46,7 @@ export function CommandPalette({
   onSelectTask,
   onCreateTask,
   onOpenProfile,
+  onOpenReport,
 }: CommandPaletteProps) {
   const {
     tasks,
@@ -96,6 +100,26 @@ export function CommandPalette({
           setFilters((prev) => ({ ...prev, onlyMine: !prev.onlyMine }));
           setActiveView('kanban');
           onClose();
+        },
+      },
+      {
+        id: 'act_view_today',
+        group: 'Điều hướng',
+        label: 'Mở Hôm nay (Tập trung)',
+        icon: <CalendarCheck className="h-4 w-4 text-indigo-500" />,
+        onRun: () => {
+          setActiveView('today');
+          onClose();
+        },
+      },
+      {
+        id: 'act_report',
+        group: 'Hành động nhanh',
+        label: 'Tạo Báo cáo nhanh (Gửi Zalo / PDF)',
+        icon: <FileText className="h-4 w-4 text-emerald-500" />,
+        onRun: () => {
+          onClose();
+          onOpenReport();
         },
       },
       {

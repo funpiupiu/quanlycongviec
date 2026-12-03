@@ -20,6 +20,8 @@
 - **Quản lý đa dự án & Thành viên**: Tạo/sửa/xóa dự án với màu nhận diện riêng, lọc theo từng dự án hoặc xem tất cả.
 - **Chi tiết công việc phong phú**: Subtasks có thanh tiến độ, bình luận, gắn nhiều nhãn (tags), ước tính giờ làm, hạn chót.
 - **Tìm kiếm & Bộ lọc thông minh**: Tìm kiếm tức thì (`Ctrl+K`), lọc theo độ ưu tiên, trạng thái, thành viên, nhãn và công việc quá hạn.
+- **Hôm nay (Tập trung hàng ngày)**: Màn hình gọn nhẹ hiển thị việc quá hạn (có nút dời sang hôm nay 1 chạm), việc cần làm hôm nay, việc sắp tới 7 ngày và ô thêm việc nhanh (`Enter`).
+- **Báo cáo tiến độ nhanh**: Tự động tổng hợp báo cáo theo ngày/tuần/dự án với nút **Sao chép gửi Zalo / Chat** và **In / Lưu PDF**.
 - **Bảng lệnh nhanh (`Ctrl+K`) & Trung tâm thông báo**: Tìm kiếm tức thì công việc, dự án, thành viên hoặc chạy lệnh nhanh; chuông thông báo nhắc việc quá hạn, sắp đến hạn và hoạt động nhóm.
 - **Bấm giờ làm việc (Time Tracker) & Nhân bản công việc**: Bấm giờ trực tiếp theo từng công việc, tự động cộng thời gian làm thực tế và nhân bản nhanh công việc mẫu.
 - **Thao tác hàng loạt & Xuất báo cáo Excel (CSV)**: Chọn nhiều dòng trong Danh sách để đổi trạng thái/ưu tiên/người thực hiện/xóa hàng loạt và xuất file `.csv` chuẩn UTF-8 mở mượt trong Excel.

@@ -229,7 +229,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     loadReadNotifications
   );
   const [theme, setTheme] = useState<'light' | 'dark'>(loadInitialTheme);
-  const [activeView, setActiveView] = useState<ViewMode>('kanban');
+  const [activeView, setActiveView] = useState<ViewMode>('today');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);

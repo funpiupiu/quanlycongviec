@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  FileText,
   FolderKanban,
   Layers,
   Timer,
@@ -30,9 +31,10 @@ import {
 
 interface DashboardViewProps {
   onSelectTask: (task: Task) => void;
+  onOpenReport: () => void;
 }
 
-export function DashboardView({ onSelectTask }: DashboardViewProps) {
+export function DashboardView({ onSelectTask, onOpenReport }: DashboardViewProps) {
   const {
     tasks,
     projects,
@@ -43,6 +45,7 @@ export function DashboardView({ onSelectTask }: DashboardViewProps) {
     setSelectedProjectId,
     setActiveView,
     setFilters,
+    resetFilters,
   } = useApp();
 
   const scopedTasks = selectedProjectId
@@ -144,13 +147,28 @@ export function DashboardView({ onSelectTask }: DashboardViewProps) {
               <CalendarRange className="h-3.5 w-3.5" />
               Mở Timeline
             </button>
+            <button
+              type="button"
+              onClick={onOpenReport}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Báo cáo nhanh
+            </button>
           </div>
         </div>
       )}
 
-      {/* KPI Cards */}
+      {/* KPI Cards (Clickable Drill-down) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          onClick={() => {
+            resetFilters();
+            setActiveView('list');
+          }}
+          className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-2xs transition-all hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Tổng công việc
@@ -165,9 +183,17 @@ export function DashboardView({ onSelectTask }: DashboardViewProps) {
               trên {selectedProjectId ? '1 dự án' : `${projects.length} dự án`}
             </span>
           </div>
-        </div>
+        </button>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          onClick={() => {
+            resetFilters();
+            setFilters((prev) => ({ ...prev, status: 'in_progress' }));
+            setActiveView('list');
+          }}
+          className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-2xs transition-all hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-700"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Đang thực hiện
@@ -184,9 +210,17 @@ export function DashboardView({ onSelectTask }: DashboardViewProps) {
               đang xử lý tích cực
             </span>
           </div>
-        </div>
+        </button>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          onClick={() => {
+            resetFilters();
+            setFilters((prev) => ({ ...prev, status: 'done' }));
+            setActiveView('list');
+          }}
+          className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-2xs transition-all hover:border-emerald-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-700"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Hoàn thành
@@ -203,13 +237,19 @@ export function DashboardView({ onSelectTask }: DashboardViewProps) {
               {completionRate}%
             </span>
           </div>
-        </div>
+        </button>
 
-        <div
-          className={`rounded-2xl border p-5 shadow-2xs ${
+        <button
+          type="button"
+          onClick={() => {
+            resetFilters();
+            setFilters((prev) => ({ ...prev, onlyOverdue: true }));
+            setActiveView('list');
+          }}
+          className={`rounded-2xl border p-5 text-left shadow-2xs transition-all hover:shadow-md ${
             overdueTasks.length > 0
-              ? 'border-rose-200 bg-rose-50/40 dark:border-rose-900/60 dark:bg-rose-950/20'
-              : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+              ? 'border-rose-200 bg-rose-50/40 hover:border-rose-400 dark:border-rose-900/60 dark:bg-rose-950/20'
+              : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -231,10 +271,10 @@ export function DashboardView({ onSelectTask }: DashboardViewProps) {
               {overdueTasks.length}
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              {overdueTasks.length > 0 ? 'cần ưu tiên xử lý' : 'không có việc trễ hạn'}
+              {overdueTasks.length > 0 ? 'nhấn để xử lý ngay' : 'không có việc trễ hạn'}
             </span>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Analytics Row */}

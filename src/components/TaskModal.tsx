@@ -17,6 +17,7 @@ import {
 import { useApp } from '../context/AppContext';
 import type { Subtask, Task, TaskPriority, TaskStatus } from '../types/task';
 import {
+  addDays,
   formatDuration,
   formatRelativeTime,
   formatTimerClock,
@@ -26,6 +27,7 @@ import {
   STATUS_META,
   STATUS_ORDER,
   SUGGESTED_TAGS,
+  toISODate,
 } from '../utils/helpers';
 import {
   canAssignTaskInProject,
@@ -573,6 +575,34 @@ export function TaskModal({
                     />
                   </div>
                 </div>
+
+                {!readOnly && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-medium text-slate-400">Đặt nhanh:</span>
+                    {(
+                      [
+                        { offset: 0, label: 'Hôm nay' },
+                        { offset: 1, label: 'Ngày mai' },
+                        { offset: 3, label: '+3 ngày' },
+                        { offset: 7, label: 'Tuần sau' },
+                      ] as const
+                    ).map((preset) => (
+                      <button
+                        key={preset.offset}
+                        type="button"
+                        onClick={() => {
+                          const today = toISODate(new Date());
+                          const target = toISODate(addDays(new Date(), preset.offset));
+                          setStartDate(today);
+                          setDueDate(target);
+                        }}
+                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
