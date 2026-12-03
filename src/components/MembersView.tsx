@@ -3,13 +3,25 @@ import {
   Briefcase,
   Mail,
   Pencil,
+  Shield,
   Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Member, Task } from '../types/task';
-import { isOverdue, PRIORITY_META } from '../utils/helpers';
+import {
+  ACCESS_ROLE_META,
+  ACCESS_ROLE_ORDER,
+  isOverdue,
+  PRIORITY_META,
+} from '../utils/helpers';
+import {
+  canAssignAnyMember,
+  canDeleteMember,
+  canEditMember,
+  canManageMembers,
+} from '../utils/permissions';
 
 interface MembersViewProps {
   onCreateMember: () => void;
@@ -26,6 +38,7 @@ export function MembersView({
     members,
     tasks,
     projects,
+    currentUser,
     deleteMember,
     updateTask,
     setFilters,
@@ -82,14 +95,16 @@ export function MembersView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onCreateMember}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
-        >
-          <UserPlus className="h-4 w-4" />
-          Thêm thành viên
-        </button>
+        {canManageMembers(currentUser) && (
+          <button
+            type="button"
+            onClick={onCreateMember}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
+          >
+            <UserPlus className="h-4 w-4" />
+            Thêm thành viên
+          </button>
+        )}
       </div>
 
       {/* Member Cards Grid */}
@@ -101,11 +116,19 @@ export function MembersView({
           const done = memberTasks.filter((t) => t.status === 'done').length;
           const overdue = memberTasks.filter((t) => isOverdue(t.dueDate, t.status)).length;
           const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+          const roleMeta = ACCESS_ROLE_META[member.accessRole];
+          const isSelf = currentUser?.id === member.id;
+          const allowEdit = canEditMember(currentUser, member);
+          const allowDelete = canDeleteMember(currentUser, member);
 
           return (
             <div
               key={member.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+              className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-2xs transition-shadow hover:shadow-md dark:bg-slate-900 ${
+                isSelf
+                  ? 'border-indigo-300 ring-1 ring-indigo-500/20 dark:border-indigo-700'
+                  : 'border-slate-200 dark:border-slate-800'
+              }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -117,12 +140,26 @@ export function MembersView({
                       {member.initials}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="truncate text-base font-bold text-slate-900 dark:text-white">
-                        {member.name}
-                      </h3>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                        <Briefcase className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{member.role}</span>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="truncate text-base font-bold text-slate-900 dark:text-white">
+                          {member.name}
+                        </h3>
+                        {isSelf && (
+                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300">
+                            Bạn
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${roleMeta.badgeClass}`}
+                        >
+                          {roleMeta.label}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <Briefcase className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{member.role}</span>
+                        </span>
                       </div>
                       {member.email && (
                         <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
@@ -134,30 +171,34 @@ export function MembersView({
                   </div>
 
                   <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onEditMember(member)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
-                      title="Chỉnh sửa thành viên"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `Xóa thành viên "${member.name}"? Các công việc đang giao cho họ sẽ chuyển sang Chưa giao.`
-                          )
-                        ) {
-                          deleteMember(member.id);
-                        }
-                      }}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                      title="Xóa thành viên"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    {allowEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onEditMember(member)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+                        title="Chỉnh sửa thành viên"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                    {allowDelete && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Xóa thành viên "${member.name}"? Các công việc đang giao cho họ sẽ chuyển sang Chưa giao.`
+                            )
+                          ) {
+                            deleteMember(member.id);
+                          }
+                        }}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                        title="Xóa thành viên"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -225,6 +266,34 @@ export function MembersView({
         })}
       </div>
 
+      {/* RBAC Matrix Card */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+          <Shield className="h-4 w-4 text-indigo-500" />
+          <span>Bảng phân quyền hệ thống (4 cấp độ)</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {ACCESS_ROLE_ORDER.map((r) => {
+            const meta = ACCESS_ROLE_META[r];
+            return (
+              <div
+                key={r}
+                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
+              >
+                <span
+                  className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                >
+                  {meta.label}
+                </span>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {meta.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Unassigned Tasks Quick Assignment */}
       {unassignedTasks.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
@@ -258,22 +327,24 @@ export function MembersView({
                     </div>
                   </button>
 
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        updateTask(task.id, { assigneeId: e.target.value });
-                      }
-                    }}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    <option value="">+ Giao cho thành viên...</option>
-                    {members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} ({m.role})
-                      </option>
-                    ))}
-                  </select>
+                  {canAssignAnyMember(currentUser) && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          updateTask(task.id, { assigneeId: e.target.value });
+                        }
+                      }}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <option value="">+ Giao cho thành viên...</option>
+                      {members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.role})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               );
             })}

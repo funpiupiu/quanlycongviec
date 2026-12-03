@@ -1,16 +1,19 @@
 import type { AppData } from '../types/task';
-import { addDays, toISODate } from '../utils/helpers';
+import { addDays, hashPassword, toISODate } from '../utils/helpers';
 
 export function createSeedData(): AppData {
   const now = new Date();
   const hoursAgo = (h: number) => new Date(now.getTime() - h * 3600 * 1000).toISOString();
+  const defaultPasswordHash = hashPassword('123456');
 
   const members = [
     {
       id: 'mem_1',
       name: 'Minh Anh',
       role: 'Trưởng nhóm',
+      accessRole: 'admin' as const,
       email: 'minhanh@qlcv.vn',
+      passwordHash: defaultPasswordHash,
       initials: 'MA',
       color: '#6366f1',
     },
@@ -18,7 +21,9 @@ export function createSeedData(): AppData {
       id: 'mem_2',
       name: 'Quốc Bảo',
       role: 'Lập trình viên',
+      accessRole: 'manager' as const,
       email: 'quocbao@qlcv.vn',
+      passwordHash: defaultPasswordHash,
       initials: 'QB',
       color: '#10b981',
     },
@@ -26,7 +31,9 @@ export function createSeedData(): AppData {
       id: 'mem_3',
       name: 'Thảo Nguyên',
       role: 'Thiết kế UI/UX',
+      accessRole: 'member' as const,
       email: 'thaonguyen@qlcv.vn',
+      passwordHash: defaultPasswordHash,
       initials: 'TN',
       color: '#ec4899',
     },
@@ -34,7 +41,9 @@ export function createSeedData(): AppData {
       id: 'mem_4',
       name: 'Hoàng Nam',
       role: 'Marketing & Nội dung',
+      accessRole: 'viewer' as const,
       email: 'hoangnam@qlcv.vn',
+      passwordHash: defaultPasswordHash,
       initials: 'HN',
       color: '#f59e0b',
     },
@@ -74,6 +83,7 @@ export function createSeedData(): AppData {
       priority: 'high' as const,
       projectId: 'proj_webapp',
       assigneeId: 'mem_3',
+      createdById: 'mem_1',
       startDate: toISODate(addDays(now, -7)),
       dueDate: toISODate(addDays(now, -3)),
       estimatedHours: 8,
@@ -104,6 +114,7 @@ export function createSeedData(): AppData {
       priority: 'urgent' as const,
       projectId: 'proj_webapp',
       assigneeId: 'mem_2',
+      createdById: 'mem_1',
       startDate: toISODate(addDays(now, -3)),
       dueDate: toISODate(addDays(now, 0)),
       estimatedHours: 6,
@@ -185,6 +196,7 @@ export function createSeedData(): AppData {
       priority: 'high' as const,
       projectId: 'proj_webapp',
       assigneeId: 'mem_3',
+      createdById: 'mem_1',
       startDate: toISODate(addDays(now, -4)),
       dueDate: toISODate(addDays(now, -1)), // Overdue!
       estimatedHours: 2,
@@ -230,6 +242,7 @@ export function createSeedData(): AppData {
       priority: 'medium' as const,
       projectId: 'proj_marketing',
       assigneeId: 'mem_3',
+      createdById: 'mem_2',
       startDate: toISODate(addDays(now, 0)),
       dueDate: toISODate(addDays(now, 3)),
       estimatedHours: 6,

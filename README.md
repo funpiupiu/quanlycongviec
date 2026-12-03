@@ -4,6 +4,12 @@
 
 ## Tính năng nổi bật
 
+- **Đăng nhập, Đăng ký & Phân quyền 4 cấp độ (RBAC)**:
+  - **Quản trị viên (`admin`)**: Toàn quyền dự án, công việc, thành viên, phân quyền và xuất/nhập dữ liệu.
+  - **Quản lý dự án (`manager`)**: Tạo/sửa dự án, quản lý mọi công việc, xuất dữ liệu và quản lý thành viên cấp thấp hơn.
+  - **Thành viên (`member`)**: Tạo công việc và chỉnh sửa/cập nhật các công việc được giao hoặc tự tạo.
+  - **Người xem (`viewer`)**: Chỉ xem dữ liệu, biểu đồ, lịch biểu và báo cáo (không chỉnh sửa).
+  - Tài khoản mẫu (mật khẩu mặc định `123456`): `minhanh@qlcv.vn` (Admin), `quocbao@qlcv.vn` (Quản lý), `thaonguyen@qlcv.vn` (Thành viên), `hoangnam@qlcv.vn` (Người xem).
 - **6 chế độ làm việc linh hoạt**:
   - **Tổng quan (Dashboard)**: Thẻ KPI (Tổng công việc, Đang thực hiện, Hoàn thành, Quá hạn), biểu đồ vòng tròn tiến độ, phân bổ theo trạng thái & độ ưu tiên, danh sách việc sắp đến hạn và nhật ký hoạt động.
   - **Bảng Kanban**: Kéo thả mượt mà giữa 4 cột (`Cần làm`, `Đang làm`, `Chờ duyệt`, `Hoàn thành`) với `@dnd-kit`, thanh tiến độ việc con (subtasks), nhãn ưu tiên, hạn chót và menu chuyển nhanh trên di động.

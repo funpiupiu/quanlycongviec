@@ -10,6 +10,7 @@ import {
   PRIORITY_META,
   toISODate,
 } from '../utils/helpers';
+import { canCreateTask } from '../utils/permissions';
 
 interface CalendarViewProps {
   onSelectTask: (task: Task) => void;
@@ -43,7 +44,8 @@ function getMondayOfWeek(date: Date): Date {
 }
 
 export function CalendarView({ onSelectTask, onCreateTaskOnDate }: CalendarViewProps) {
-  const { filteredTasks, projects, members } = useApp();
+  const { filteredTasks, projects, members, currentUser } = useApp();
+  const allowCreate = canCreateTask(currentUser);
   const [mode, setMode] = useState<CalendarMode>('month');
   const [cursor, setCursor] = useState(() => new Date());
   const [overflowDayISO, setOverflowDayISO] = useState<string | null>(null);
@@ -257,14 +259,16 @@ export function CalendarView({ onSelectTask, onCreateTaskOnDate }: CalendarViewP
                   >
                     {cell.date.getDate()}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onCreateTaskOnDate(cell.iso)}
-                    className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/60"
-                    title={`Tạo công việc ngày ${cell.iso}`}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
+                  {allowCreate && (
+                    <button
+                      type="button"
+                      onClick={() => onCreateTaskOnDate(cell.iso)}
+                      className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/60"
+                      title={`Tạo công việc ngày ${cell.iso}`}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -416,20 +420,22 @@ export function CalendarView({ onSelectTask, onCreateTaskOnDate }: CalendarViewP
                 );
               })}
             </div>
-            <div className="flex justify-end border-t border-slate-200 px-4 py-3 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  const iso = overflowDayISO;
-                  setOverflowDayISO(null);
-                  onCreateTaskOnDate(iso);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Thêm việc ngày này
-              </button>
-            </div>
+            {allowCreate && (
+              <div className="flex justify-end border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const iso = overflowDayISO;
+                    setOverflowDayISO(null);
+                    onCreateTaskOnDate(iso);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Thêm việc ngày này
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

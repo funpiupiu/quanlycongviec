@@ -20,6 +20,7 @@ import { Plus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Task, TaskStatus } from '../types/task';
 import { STATUS_META, STATUS_ORDER } from '../utils/helpers';
+import { canCreateTask } from '../utils/permissions';
 import { KanbanCard } from './KanbanCard';
 
 interface KanbanViewProps {
@@ -30,11 +31,13 @@ interface KanbanViewProps {
 function KanbanColumn({
   status,
   tasks,
+  allowCreate,
   onSelectTask,
   onCreateTask,
 }: {
   status: TaskStatus;
   tasks: Task[];
+  allowCreate: boolean;
   onSelectTask: (task: Task) => void;
   onCreateTask: (status: TaskStatus) => void;
 }) {
@@ -67,14 +70,16 @@ function KanbanColumn({
             {tasks.length}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => onCreateTask(status)}
-          className="rounded-lg p-1 text-slate-500 hover:bg-white hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
-          title={`Thêm vào ${meta.label}`}
-        >
-          <Plus className="h-4 w-4" />
-        </button>
+        {allowCreate && (
+          <button
+            type="button"
+            onClick={() => onCreateTask(status)}
+            className="rounded-lg p-1 text-slate-500 hover:bg-white hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+            title={`Thêm vào ${meta.label}`}
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* Cards list */}
@@ -93,22 +98,25 @@ function KanbanColumn({
       </SortableContext>
 
       {/* Column footer */}
-      <div className="p-2.5 pt-0">
-        <button
-          type="button"
-          onClick={() => onCreateTask(status)}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-white hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Thêm công việc
-        </button>
-      </div>
+      {allowCreate && (
+        <div className="p-2.5 pt-0">
+          <button
+            type="button"
+            onClick={() => onCreateTask(status)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-white hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Thêm công việc
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
 export function KanbanView({ onSelectTask, onCreateTaskInStatus }: KanbanViewProps) {
-  const { filteredTasks, tasks, moveTaskStatus } = useApp();
+  const { filteredTasks, tasks, currentUser, moveTaskStatus } = useApp();
+  const allowCreate = canCreateTask(currentUser);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
 
   const sensors = useSensors(
@@ -168,6 +176,7 @@ export function KanbanView({ onSelectTask, onCreateTaskInStatus }: KanbanViewPro
               key={status}
               status={status}
               tasks={columnTasks}
+              allowCreate={allowCreate}
               onSelectTask={onSelectTask}
               onCreateTask={onCreateTaskInStatus}
             />

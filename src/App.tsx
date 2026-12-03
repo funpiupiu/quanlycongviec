@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AuthScreen } from './components/AuthScreen';
 import { CalendarView } from './components/CalendarView';
 import { DashboardView } from './components/DashboardView';
 import { FilterBar } from './components/FilterBar';
@@ -14,6 +15,7 @@ import { TimelineView } from './components/TimelineView';
 import { ToastContainer } from './components/ToastContainer';
 import { AppProvider, useApp } from './context/AppContext';
 import type { Member, Project, Task, TaskStatus } from './types/task';
+import { canCreateTask } from './utils/permissions';
 
 interface TaskModalState {
   open: boolean;
@@ -34,7 +36,7 @@ interface MemberModalState {
 }
 
 function WorkspaceShell() {
-  const { activeView, tasks } = useApp();
+  const { activeView, tasks, currentUser } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [taskModal, setTaskModal] = useState<TaskModalState>({ open: false });
   const [projectModal, setProjectModal] = useState<ProjectModalState>({ open: false });
@@ -71,6 +73,8 @@ function WorkspaceShell() {
 
       if (
         !isTyping &&
+        currentUser &&
+        canCreateTask(currentUser) &&
         e.key.toLowerCase() === 'n' &&
         !taskModal.open &&
         !projectModal.open &&
@@ -83,7 +87,16 @@ function WorkspaceShell() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [taskModal.open, projectModal.open, memberModal.open]);
+  }, [currentUser, taskModal.open, projectModal.open, memberModal.open]);
+
+  if (!currentUser) {
+    return (
+      <>
+        <AuthScreen />
+        <ToastContainer />
+      </>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">

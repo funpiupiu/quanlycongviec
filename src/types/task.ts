@@ -4,6 +4,8 @@ export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
 export type ViewMode = 'dashboard' | 'kanban' | 'list' | 'timeline' | 'calendar' | 'members';
 
+export type AccessRole = 'admin' | 'manager' | 'member' | 'viewer';
+
 export interface Subtask {
   id: string;
   title: string;
@@ -25,6 +27,7 @@ export interface Task {
   priority: TaskPriority;
   projectId: string;
   assigneeId: string | null;
+  createdById?: string | null;
   startDate?: string | null; // YYYY-MM-DD
   dueDate: string | null; // YYYY-MM-DD
   estimatedHours: number | null;
@@ -48,7 +51,9 @@ export interface Member {
   id: string;
   name: string;
   role: string;
+  accessRole: AccessRole;
   email?: string;
+  passwordHash?: string;
   initials: string;
   color: string; // tailwind bg class or hex
 }
@@ -68,6 +73,7 @@ export interface FilterState {
   assigneeId: string | 'all';
   tag: string | 'all';
   onlyOverdue: boolean;
+  onlyMine: boolean;
 }
 
 export interface ToastMessage {

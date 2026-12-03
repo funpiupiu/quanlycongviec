@@ -15,6 +15,7 @@ import {
   STATUS_META,
   STATUS_ORDER,
 } from '../utils/helpers';
+import { canDeleteTask, canMoveTask } from '../utils/permissions';
 
 interface ListViewProps {
   onSelectTask: (task: Task) => void;
@@ -23,7 +24,8 @@ interface ListViewProps {
 type SortKey = 'title' | 'priority' | 'dueDate' | 'status';
 
 export function ListView({ onSelectTask }: ListViewProps) {
-  const { filteredTasks, projects, members, moveTaskStatus, deleteTask } = useApp();
+  const { filteredTasks, projects, members, currentUser, moveTaskStatus, deleteTask } =
+    useApp();
   const [sortKey, setSortKey] = useState<SortKey>('dueDate');
   const [sortAsc, setSortAsc] = useState(true);
 
@@ -126,6 +128,8 @@ export function ListView({ onSelectTask }: ListViewProps) {
                   const overdue = isOverdue(task.dueDate, task.status);
                   const isDone = task.status === 'done';
                   const doneSubs = task.subtasks.filter((s) => s.completed).length;
+                  const allowMove = canMoveTask(currentUser, task);
+                  const allowDelete = canDeleteTask(currentUser, task);
 
                   return (
                     <tr
@@ -137,13 +141,23 @@ export function ListView({ onSelectTask }: ListViewProps) {
                         className="px-4 py-3"
                         onClick={(e) => {
                           e.stopPropagation();
-                          moveTaskStatus(task.id, isDone ? 'todo' : 'done');
+                          if (allowMove) {
+                            moveTaskStatus(task.id, isDone ? 'todo' : 'done');
+                          }
                         }}
                       >
                         {isDone ? (
-                          <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                          <CheckCircle2
+                            className={`h-5 w-5 text-emerald-500 ${
+                              allowMove ? '' : 'opacity-60'
+                            }`}
+                          />
                         ) : (
-                          <Circle className="h-5 w-5 text-slate-300 hover:text-indigo-500 dark:text-slate-600" />
+                          <Circle
+                            className={`h-5 w-5 text-slate-300 dark:text-slate-600 ${
+                              allowMove ? 'hover:text-indigo-500' : 'opacity-50'
+                            }`}
+                          />
                         )}
                       </td>
 
@@ -181,10 +195,11 @@ export function ListView({ onSelectTask }: ListViewProps) {
                       >
                         <select
                           value={task.status}
+                          disabled={!allowMove}
                           onChange={(e) =>
                             moveTaskStatus(task.id, e.target.value as TaskStatus)
                           }
-                          className={`rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none ${STATUS_META[task.status].badgeBg} ${STATUS_META[task.status].badgeText}`}
+                          className={`rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-75 ${STATUS_META[task.status].badgeBg} ${STATUS_META[task.status].badgeText}`}
                         >
                           {STATUS_ORDER.map((s) => (
                             <option key={s} value={s}>
@@ -245,18 +260,20 @@ export function ListView({ onSelectTask }: ListViewProps) {
                           >
                             <Pencil className="h-4 w-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (window.confirm(`Xóa công việc "${task.title}"?`)) {
-                                deleteTask(task.id);
-                              }
-                            }}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                            title="Xóa"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {allowDelete && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Xóa công việc "${task.title}"?`)) {
+                                  deleteTask(task.id);
+                                }
+                              }}
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                              title="Xóa"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

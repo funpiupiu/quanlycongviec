@@ -15,6 +15,7 @@ import {
   STATUS_META,
   toISODate,
 } from '../utils/helpers';
+import { canEditTask } from '../utils/permissions';
 
 interface TimelineViewProps {
   onSelectTask: (task: Task) => void;
@@ -31,7 +32,7 @@ function formatShortDDMM(iso: string): string {
 }
 
 export function TimelineView({ onSelectTask }: TimelineViewProps) {
-  const { filteredTasks, projects, members, updateTask } = useApp();
+  const { filteredTasks, projects, members, currentUser, updateTask } = useApp();
   const [zoomDays, setZoomDays] = useState<RangeZoom>(30);
   const [groupBy, setGroupBy] = useState<GroupBy>('project');
   const [windowStartISO, setWindowStartISO] = useState<string>(() =>
@@ -400,33 +401,37 @@ export function TimelineView({ onSelectTask }: TimelineViewProps) {
                                 />
                               )}
 
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleShiftTask(task, -1);
-                                }}
-                                className="relative z-10 hidden rounded px-0.5 text-[10px] hover:bg-black/25 group-hover/bar:inline-block"
-                                title="Lùi 1 ngày"
-                              >
-                                ◀
-                              </button>
+                              {canEditTask(currentUser, task) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleShiftTask(task, -1);
+                                  }}
+                                  className="relative z-10 hidden rounded px-0.5 text-[10px] hover:bg-black/25 group-hover/bar:inline-block"
+                                  title="Lùi 1 ngày"
+                                >
+                                  ◀
+                                </button>
+                              )}
 
                               <span className="relative z-10 truncate px-1">
                                 {task.title}
                               </span>
 
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleShiftTask(task, 1);
-                                }}
-                                className="relative z-10 hidden rounded px-0.5 text-[10px] hover:bg-black/25 group-hover/bar:inline-block"
-                                title="Tiến 1 ngày"
-                              >
-                                ▶
-                              </button>
+                              {canEditTask(currentUser, task) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleShiftTask(task, 1);
+                                  }}
+                                  className="relative z-10 hidden rounded px-0.5 text-[10px] hover:bg-black/25 group-hover/bar:inline-block"
+                                  title="Tiến 1 ngày"
+                                >
+                                  ▶
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -461,14 +466,16 @@ export function TimelineView({ onSelectTask }: TimelineViewProps) {
                 >
                   {task.title}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleScheduleToday(task)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
-                >
-                  <CalendarPlus className="h-3 w-3" />
-                  Đặt lịch hôm nay
-                </button>
+                {canEditTask(currentUser, task) && (
+                  <button
+                    type="button"
+                    onClick={() => handleScheduleToday(task)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
+                  >
+                    <CalendarPlus className="h-3 w-3" />
+                    Đặt lịch hôm nay
+                  </button>
+                )}
               </div>
             ))}
           </div>

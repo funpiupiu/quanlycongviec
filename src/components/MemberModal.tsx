@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Mail, Trash2, X } from 'lucide-react';
+import { Lock, Mail, Shield, Trash2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { Member } from '../types/task';
-import { getInitials, PROJECT_COLORS } from '../utils/helpers';
+import type { AccessRole, Member } from '../types/task';
+import { ACCESS_ROLE_META, getInitials, PROJECT_COLORS } from '../utils/helpers';
+import { canDeleteMember, getAssignableRoles } from '../utils/permissions';
 
 interface MemberModalProps {
   member?: Member | null;
@@ -19,12 +20,19 @@ const ROLE_SUGGESTIONS = [
 ];
 
 export function MemberModal({ member, onClose }: MemberModalProps) {
-  const { addMember, updateMember, deleteMember, tasks } = useApp();
+  const { currentUser, addMember, updateMember, deleteMember, tasks } = useApp();
   const isEditing = Boolean(member);
+
+  const assignableRoles = getAssignableRoles(currentUser);
+  const defaultRole: AccessRole =
+    member?.accessRole ??
+    (assignableRoles.includes('member') ? 'member' : assignableRoles[0] ?? 'member');
 
   const [name, setName] = useState(member?.name ?? '');
   const [role, setRole] = useState(member?.role ?? 'Thành viên');
+  const [accessRole, setAccessRole] = useState<AccessRole>(defaultRole);
   const [email, setEmail] = useState(member?.email ?? '');
+  const [password, setPassword] = useState('');
   const [color, setColor] = useState(member?.color ?? PROJECT_COLORS[0]);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -33,6 +41,7 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
     : 0;
 
   const previewInitials = getInitials(name || 'TV');
+  const allowDelete = Boolean(member && canDeleteMember(currentUser, member));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,14 +52,18 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
       updateMember(member.id, {
         name: trimmedName,
         role: role.trim() || 'Thành viên',
+        accessRole,
         email: email.trim(),
+        password: password.trim() || undefined,
         color,
       });
     } else {
       addMember({
         name: trimmedName,
         role: role.trim() || 'Thành viên',
+        accessRole,
         email: email.trim(),
+        password: password.trim() || '123456',
         color,
       });
     }
@@ -65,7 +78,7 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
             {isEditing ? 'Chỉnh sửa thành viên' : 'Thêm thành viên mới'}
@@ -93,8 +106,15 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
               <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
                 {name.trim() || 'Tên thành viên'}
               </div>
-              <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-                {role.trim() || 'Thành viên'}
+              <div className="mt-0.5 flex items-center gap-1.5">
+                <span
+                  className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${ACCESS_ROLE_META[accessRole].badgeClass}`}
+                >
+                  {ACCESS_ROLE_META[accessRole].label}
+                </span>
+                <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {role.trim() || 'Thành viên'}
+                </span>
               </div>
             </div>
           </div>
@@ -112,6 +132,28 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
               placeholder="Ví dụ: Nguyễn Minh Anh"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
+          </div>
+
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <Shield className="h-3.5 w-3.5 text-indigo-500" />
+              Cấp độ phân quyền
+            </label>
+            <select
+              value={accessRole}
+              disabled={assignableRoles.length === 0}
+              onChange={(e) => setAccessRole(e.target.value as AccessRole)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            >
+              {(assignableRoles.length > 0 ? assignableRoles : [accessRole]).map((r) => (
+                <option key={r} value={r}>
+                  {ACCESS_ROLE_META[r].label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] text-slate-400">
+              {ACCESS_ROLE_META[accessRole].description}
+            </p>
           </div>
 
           <div>
@@ -143,18 +185,33 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
             </div>
           </div>
 
-          <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-              <Mail className="h-3.5 w-3.5 text-slate-400" />
-              Email (tùy chọn)
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="ten@congty.vn"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <Mail className="h-3.5 w-3.5 text-slate-400" />
+                Email đăng nhập
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="ten@qlcv.vn"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <Lock className="h-3.5 w-3.5 text-slate-400" />
+                {isEditing ? 'Mật khẩu mới' : 'Mật khẩu'}
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={isEditing ? 'Để trống nếu giữ nguyên' : 'Mặc định: 123456'}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
           </div>
 
           <div>
@@ -180,7 +237,7 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            {isEditing ? (
+            {allowDelete ? (
               confirmDelete ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-medium text-rose-600 dark:text-rose-400">

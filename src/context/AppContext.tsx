@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { createSeedData } from '../data/seedData';
 import type {
+  AccessRole,
   ActivityLog,
   AppData,
   FilterState,
@@ -18,10 +19,35 @@ import type {
   ToastMessage,
   ViewMode,
 } from '../types/task';
-import { generateId, getInitials, isOverdue, STATUS_META, toISODate } from '../utils/helpers';
+import {
+  ACCESS_ROLE_META,
+  generateId,
+  getInitials,
+  hashPassword,
+  isOverdue,
+  STATUS_META,
+  toISODate,
+} from '../utils/helpers';
+import {
+  canAssignAnyMember,
+  canComment,
+  canCreateTask,
+  canDeleteMember,
+  canDeleteProjects,
+  canDeleteTask,
+  canEditMember,
+  canEditTask,
+  canExportData,
+  canImportOrResetData,
+  canManageMembers,
+  canManageProjects,
+  canMoveTask,
+  getAssignableRoles,
+} from '../utils/permissions';
 
 const DATA_STORAGE_KEY = 'qlcv_pro_data_v1';
 const THEME_STORAGE_KEY = 'qlcv_pro_theme';
+const SESSION_STORAGE_KEY = 'qlcv_pro_session_v1';
 
 export const DEFAULT_FILTERS: FilterState = {
   search: '',
@@ -30,6 +56,7 @@ export const DEFAULT_FILTERS: FilterState = {
   assigneeId: 'all',
   tag: 'all',
   onlyOverdue: false,
+  onlyMine: false,
 };
 
 export interface TaskInput {
@@ -55,8 +82,24 @@ export interface ProjectInput {
 export interface MemberInput {
   name: string;
   role: string;
+  accessRole?: AccessRole;
   email?: string;
+  password?: string;
   color: string;
+}
+
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  accessRole: AccessRole;
+  color: string;
+}
+
+interface AuthResult {
+  ok: boolean;
+  error?: string;
 }
 
 interface AppContextValue {
@@ -65,6 +108,11 @@ interface AppContextValue {
   tasks: Task[];
   members: Member[];
   activities: ActivityLog[];
+  currentUser: Member | null;
+  login: (email: string, password: string) => AuthResult;
+  loginAsMember: (memberId: string) => void;
+  register: (input: RegisterInput) => AuthResult;
+  logout: () => void;
   filteredTasks: Task[];
   allTags: string[];
   activeView: ViewMode;
@@ -79,16 +127,16 @@ interface AppContextValue {
   toasts: ToastMessage[];
   dismissToast: (id: string) => void;
   notify: (message: string, type?: ToastMessage['type']) => void;
-  addTask: (input: TaskInput) => Task;
+  addTask: (input: TaskInput) => Task | null;
   updateTask: (id: string, patch: Partial<Task>) => void;
   deleteTask: (id: string) => void;
   moveTaskStatus: (id: string, newStatus: TaskStatus) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   addComment: (taskId: string, content: string, authorId?: string) => void;
-  addProject: (input: ProjectInput) => Project;
+  addProject: (input: ProjectInput) => Project | null;
   updateProject: (id: string, patch: Partial<ProjectInput>) => void;
   deleteProject: (id: string) => void;
-  addMember: (input: MemberInput) => Member;
+  addMember: (input: MemberInput) => Member | null;
   updateMember: (id: string, patch: Partial<MemberInput>) => void;
   deleteMember: (id: string) => void;
   exportDataJSON: () => void;
@@ -97,6 +145,46 @@ interface AppContextValue {
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+
+const LEGACY_ROLE_MAP: Record<string, { accessRole: AccessRole; email: string }> = {
+  mem_1: { accessRole: 'admin', email: 'minhanh@qlcv.vn' },
+  mem_2: { accessRole: 'manager', email: 'quocbao@qlcv.vn' },
+  mem_3: { accessRole: 'member', email: 'thaonguyen@qlcv.vn' },
+  mem_4: { accessRole: 'viewer', email: 'hoangnam@qlcv.vn' },
+};
+
+function migrateData(parsed: Partial<AppData>): AppData {
+  const defaultHash = hashPassword('123456');
+  const members: Member[] = (parsed.members ?? []).map((m, idx) => {
+    const legacy = LEGACY_ROLE_MAP[m.id];
+    const accessRole: AccessRole =
+      m.accessRole ?? legacy?.accessRole ?? (idx === 0 ? 'admin' : 'member');
+    const email =
+      m.email?.trim() ||
+      legacy?.email ||
+      `${m.id.toLowerCase()}@qlcv.vn`;
+    return {
+      ...m,
+      accessRole,
+      email,
+      passwordHash: m.passwordHash ?? defaultHash,
+      initials: m.initials || getInitials(m.name),
+    };
+  });
+
+  const tasks: Task[] = (parsed.tasks ?? []).map((t) => ({
+    ...t,
+    startDate: t.startDate ?? null,
+    createdById: t.createdById ?? 'mem_1',
+  }));
+
+  return {
+    projects: parsed.projects ?? [],
+    tasks,
+    members,
+    activities: Array.isArray(parsed.activities) ? parsed.activities : [],
+  };
+}
 
 function loadInitialData(): AppData {
   try {
@@ -108,21 +196,21 @@ function loadInitialData(): AppData {
         Array.isArray(parsed.tasks) &&
         Array.isArray(parsed.members)
       ) {
-        return {
-          projects: parsed.projects,
-          tasks: parsed.tasks.map((t) => ({
-            ...t,
-            startDate: t.startDate ?? null,
-          })),
-          members: parsed.members,
-          activities: Array.isArray(parsed.activities) ? parsed.activities : [],
-        };
+        return migrateData(parsed);
       }
     }
   } catch {
     // Fallback to seed data if storage is corrupted
   }
   return createSeedData();
+}
+
+function loadInitialSession(): string | null {
+  try {
+    return localStorage.getItem(SESSION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }
 
 function loadInitialTheme(): 'light' | 'dark' {
@@ -138,11 +226,17 @@ function loadInitialTheme(): 'light' | 'dark' {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(loadInitialData);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(loadInitialSession);
   const [theme, setTheme] = useState<'light' | 'dark'>(loadInitialTheme);
   const [activeView, setActiveView] = useState<ViewMode>('kanban');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const currentUser = useMemo(
+    () => data.members.find((m) => m.id === currentUserId) ?? null,
+    [data.members, currentUserId]
+  );
 
   useEffect(() => {
     try {
@@ -151,6 +245,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Ignore quota errors
     }
   }, [data]);
+
+  useEffect(() => {
+    try {
+      if (currentUserId) {
+        localStorage.setItem(SESSION_STORAGE_KEY, currentUserId);
+      } else {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore
+    }
+  }, [currentUserId]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -181,6 +287,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const deny = useCallback(() => {
+    notify('Bạn không có quyền thực hiện thao tác này', 'error');
+  }, [notify]);
+
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
@@ -193,7 +303,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     prevActivities: ActivityLog[],
     action: string,
     targetTitle: string,
-    actorId = 'mem_1'
+    actorId: string
   ): ActivityLog[] => {
     const entry: ActivityLog = {
       id: generateId('act'),
@@ -205,12 +315,123 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return [entry, ...prevActivities].slice(0, 30);
   };
 
+  const login = useCallback(
+    (email: string, password: string): AuthResult => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !password) {
+        return { ok: false, error: 'Vui lòng nhập đầy đủ email và mật khẩu.' };
+      }
+      const member = data.members.find(
+        (m) => (m.email ?? '').trim().toLowerCase() === cleanEmail
+      );
+      if (!member) {
+        return { ok: false, error: 'Email chưa được đăng ký trong hệ thống.' };
+      }
+      const hashed = hashPassword(password);
+      if (member.passwordHash && member.passwordHash !== hashed) {
+        return { ok: false, error: 'Mật khẩu không chính xác.' };
+      }
+      setCurrentUserId(member.id);
+      setFilters(DEFAULT_FILTERS);
+      setSelectedProjectId(null);
+      notify(
+        `Chào mừng ${member.name} (${ACCESS_ROLE_META[member.accessRole].label})`
+      );
+      return { ok: true };
+    },
+    [data.members, notify]
+  );
+
+  const loginAsMember = useCallback(
+    (memberId: string) => {
+      const member = data.members.find((m) => m.id === memberId);
+      if (!member) return;
+      setCurrentUserId(member.id);
+      setFilters(DEFAULT_FILTERS);
+      setSelectedProjectId(null);
+      notify(
+        `Đã đăng nhập với ${member.name} (${ACCESS_ROLE_META[member.accessRole].label})`
+      );
+    },
+    [data.members, notify]
+  );
+
+  const register = useCallback(
+    (input: RegisterInput): AuthResult => {
+      const cleanName = input.name.trim();
+      const cleanEmail = input.email.trim().toLowerCase();
+      if (!cleanName) {
+        return { ok: false, error: 'Vui lòng nhập họ và tên.' };
+      }
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        return { ok: false, error: 'Email không hợp lệ.' };
+      }
+      if (input.password.length < 6) {
+        return { ok: false, error: 'Mật khẩu cần tối thiểu 6 ký tự.' };
+      }
+      const exists = data.members.some(
+        (m) => (m.email ?? '').trim().toLowerCase() === cleanEmail
+      );
+      if (exists) {
+        return { ok: false, error: 'Email này đã tồn tại. Vui lòng đăng nhập.' };
+      }
+
+      const newMember: Member = {
+        id: generateId('mem'),
+        name: cleanName,
+        role: input.role.trim() || 'Thành viên',
+        accessRole: input.accessRole,
+        email: cleanEmail,
+        passwordHash: hashPassword(input.password),
+        initials: getInitials(cleanName),
+        color: input.color,
+      };
+
+      setData((prev) => ({
+        ...prev,
+        members: [...prev.members, newMember],
+        activities: recordActivity(
+          prev.activities,
+          'đã đăng ký tài khoản mới',
+          newMember.name,
+          newMember.id
+        ),
+      }));
+      setCurrentUserId(newMember.id);
+      setFilters(DEFAULT_FILTERS);
+      setSelectedProjectId(null);
+      notify(`Đăng ký thành công! Xin chào ${newMember.name}`);
+      return { ok: true };
+    },
+    [data.members, notify]
+  );
+
+  const logout = useCallback(() => {
+    setCurrentUserId(null);
+    setFilters(DEFAULT_FILTERS);
+    setSelectedProjectId(null);
+    notify('Đã đăng xuất khỏi hệ thống', 'info');
+  }, [notify]);
+
   const addTask = useCallback(
-    (input: TaskInput): Task => {
+    (input: TaskInput): Task | null => {
+      if (!canCreateTask(currentUser)) {
+        deny();
+        return null;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
       const nowIso = new Date().toISOString();
+      const safeAssigneeId = canAssignAnyMember(currentUser)
+        ? input.assigneeId
+        : input.assigneeId === actorId || input.assigneeId === null
+          ? input.assigneeId
+          : actorId;
+
       const newTask: Task = {
         id: generateId('task'),
         ...input,
+        assigneeId: safeAssigneeId,
+        createdById: actorId,
         comments: [],
         order: data.tasks.filter((t) => t.status === input.status).length,
         createdAt: nowIso,
@@ -223,109 +444,143 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           prev.activities,
           'đã tạo công việc mới',
           newTask.title,
-          newTask.assigneeId ?? 'mem_1'
+          actorId
         ),
       }));
       notify(`Đã tạo "${newTask.title}"`);
       return newTask;
     },
-    [data.tasks, notify]
+    [currentUser, data.tasks, deny, notify]
   );
 
   const updateTask = useCallback(
     (id: string, patch: Partial<Task>) => {
-      setData((prev) => {
-        const target = prev.tasks.find((t) => t.id === id);
-        if (!target) return prev;
-        const updatedTask: Task = {
-          ...target,
-          ...patch,
-          updatedAt: new Date().toISOString(),
-        };
-        return {
-          ...prev,
-          tasks: prev.tasks.map((t) => (t.id === id ? updatedTask : t)),
-          activities: recordActivity(
-            prev.activities,
-            'đã cập nhật',
-            updatedTask.title,
-            updatedTask.assigneeId ?? 'mem_1'
-          ),
-        };
-      });
+      const target = data.tasks.find((t) => t.id === id);
+      if (!target) return;
+      if (!canEditTask(currentUser, target)) {
+        deny();
+        return;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                ...patch,
+                updatedAt: new Date().toISOString(),
+              }
+            : t
+        ),
+        activities: recordActivity(
+          prev.activities,
+          'đã cập nhật',
+          patch.title ?? target.title,
+          actorId
+        ),
+      }));
       notify('Đã lưu thay đổi công việc');
     },
-    [notify]
+    [currentUser, data.tasks, deny, notify]
   );
 
   const deleteTask = useCallback(
     (id: string) => {
-      setData((prev) => {
-        const target = prev.tasks.find((t) => t.id === id);
-        if (!target) return prev;
-        return {
-          ...prev,
-          tasks: prev.tasks.filter((t) => t.id !== id),
-          activities: recordActivity(prev.activities, 'đã xóa công việc', target.title),
-        };
-      });
+      const target = data.tasks.find((t) => t.id === id);
+      if (!target) return;
+      if (!canDeleteTask(currentUser, target)) {
+        deny();
+        return;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.filter((t) => t.id !== id),
+        activities: recordActivity(
+          prev.activities,
+          'đã xóa công việc',
+          target.title,
+          actorId
+        ),
+      }));
       notify('Đã xóa công việc', 'info');
     },
-    [notify]
+    [currentUser, data.tasks, deny, notify]
   );
 
   const moveTaskStatus = useCallback(
     (id: string, newStatus: TaskStatus) => {
-      setData((prev) => {
-        const target = prev.tasks.find((t) => t.id === id);
-        if (!target || target.status === newStatus) return prev;
-        const updatedTask: Task = {
-          ...target,
-          status: newStatus,
-          updatedAt: new Date().toISOString(),
-        };
-        return {
-          ...prev,
-          tasks: prev.tasks.map((t) => (t.id === id ? updatedTask : t)),
-          activities: recordActivity(
-            prev.activities,
-            `đã chuyển sang ${STATUS_META[newStatus].label}`,
-            target.title,
-            target.assigneeId ?? 'mem_1'
-          ),
-        };
-      });
+      const target = data.tasks.find((t) => t.id === id);
+      if (!target || target.status === newStatus) return;
+      if (!canMoveTask(currentUser, target)) {
+        deny();
+        return;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                status: newStatus,
+                updatedAt: new Date().toISOString(),
+              }
+            : t
+        ),
+        activities: recordActivity(
+          prev.activities,
+          `đã chuyển sang ${STATUS_META[newStatus].label}`,
+          target.title,
+          actorId
+        ),
+      }));
       notify(`Đã chuyển sang "${STATUS_META[newStatus].label}"`);
     },
-    [notify]
+    [currentUser, data.tasks, deny, notify]
   );
 
-  const toggleSubtask = useCallback((taskId: string, subtaskId: string) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((task) => {
-        if (task.id !== taskId) return task;
-        return {
-          ...task,
-          updatedAt: new Date().toISOString(),
-          subtasks: task.subtasks.map((s) =>
-            s.id === subtaskId ? { ...s, completed: !s.completed } : s
-          ),
-        };
-      }),
-    }));
-  }, []);
+  const toggleSubtask = useCallback(
+    (taskId: string, subtaskId: string) => {
+      const target = data.tasks.find((t) => t.id === taskId);
+      if (!target) return;
+      if (!canEditTask(currentUser, target)) {
+        deny();
+        return;
+      }
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((task) => {
+          if (task.id !== taskId) return task;
+          return {
+            ...task,
+            updatedAt: new Date().toISOString(),
+            subtasks: task.subtasks.map((s) =>
+              s.id === subtaskId ? { ...s, completed: !s.completed } : s
+            ),
+          };
+        }),
+      }));
+    },
+    [currentUser, data.tasks, deny]
+  );
 
   const addComment = useCallback(
-    (taskId: string, content: string, authorId = 'mem_1') => {
+    (taskId: string, content: string, authorId?: string) => {
+      if (!canComment(currentUser)) {
+        deny();
+        return;
+      }
       const trimmed = content.trim();
       if (!trimmed) return;
+      const actorId = currentUser?.id ?? authorId ?? 'mem_1';
       setData((prev) => {
         const target = prev.tasks.find((t) => t.id === taskId);
         if (!target) return prev;
         const newComment = {
           id: generateId('cmt'),
-          authorId,
+          authorId: actorId,
           content: trimmed,
           createdAt: new Date().toISOString(),
         };
@@ -340,16 +595,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 }
               : t
           ),
-          activities: recordActivity(prev.activities, 'đã bình luận vào', target.title, authorId),
+          activities: recordActivity(
+            prev.activities,
+            'đã bình luận vào',
+            target.title,
+            actorId
+          ),
         };
       });
       notify('Đã thêm bình luận');
     },
-    [notify]
+    [currentUser, deny, notify]
   );
 
   const addProject = useCallback(
-    (input: ProjectInput): Project => {
+    (input: ProjectInput): Project | null => {
+      if (!canManageProjects(currentUser)) {
+        deny();
+        return null;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
       const newProject: Project = {
         id: generateId('proj'),
         ...input,
@@ -358,27 +623,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setData((prev) => ({
         ...prev,
         projects: [...prev.projects, newProject],
-        activities: recordActivity(prev.activities, 'đã tạo dự án mới', newProject.name),
+        activities: recordActivity(
+          prev.activities,
+          'đã tạo dự án mới',
+          newProject.name,
+          actorId
+        ),
       }));
       notify(`Đã tạo dự án "${newProject.name}"`);
       return newProject;
     },
-    [notify]
+    [currentUser, deny, notify]
   );
 
   const updateProject = useCallback(
     (id: string, patch: Partial<ProjectInput>) => {
+      if (!canManageProjects(currentUser)) {
+        deny();
+        return;
+      }
       setData((prev) => ({
         ...prev,
         projects: prev.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
       }));
       notify('Đã cập nhật dự án');
     },
-    [notify]
+    [currentUser, deny, notify]
   );
 
   const deleteProject = useCallback(
     (id: string) => {
+      if (!canDeleteProjects(currentUser)) {
+        deny();
+        return;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
       setData((prev) => {
         const target = prev.projects.find((p) => p.id === id);
         if (!target) return prev;
@@ -392,81 +671,143 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 t.projectId === id ? { ...t, projectId: fallbackProjectId } : t
               )
             : prev.tasks.filter((t) => t.projectId !== id),
-          activities: recordActivity(prev.activities, 'đã xóa dự án', target.name),
+          activities: recordActivity(
+            prev.activities,
+            'đã xóa dự án',
+            target.name,
+            actorId
+          ),
         };
       });
       setSelectedProjectId((curr) => (curr === id ? null : curr));
       notify('Đã xóa dự án (các công việc đã được chuyển về dự án mặc định)', 'info');
     },
-    [notify]
+    [currentUser, deny, notify]
   );
 
   const addMember = useCallback(
-    (input: MemberInput): Member => {
+    (input: MemberInput): Member | null => {
+      if (!canManageMembers(currentUser)) {
+        deny();
+        return null;
+      }
+      const allowedRoles = getAssignableRoles(currentUser);
+      const requestedRole = input.accessRole ?? 'member';
+      const safeAccessRole: AccessRole = allowedRoles.includes(requestedRole)
+        ? requestedRole
+        : 'member';
+
+      const cleanEmail = input.email?.trim().toLowerCase();
+      if (
+        cleanEmail &&
+        data.members.some((m) => (m.email ?? '').toLowerCase() === cleanEmail)
+      ) {
+        notify('Email thành viên đã tồn tại', 'error');
+        return null;
+      }
+
+      const actorId = currentUser?.id ?? 'mem_1';
       const newMember: Member = {
         id: generateId('mem'),
         name: input.name.trim(),
         role: input.role.trim() || 'Thành viên',
-        email: input.email?.trim() || undefined,
+        accessRole: safeAccessRole,
+        email: cleanEmail || undefined,
+        passwordHash: hashPassword(input.password?.trim() || '123456'),
         initials: getInitials(input.name),
         color: input.color,
       };
       setData((prev) => ({
         ...prev,
         members: [...prev.members, newMember],
-        activities: recordActivity(prev.activities, 'đã thêm thành viên', newMember.name),
+        activities: recordActivity(
+          prev.activities,
+          'đã thêm thành viên',
+          newMember.name,
+          actorId
+        ),
       }));
       notify(`Đã thêm thành viên "${newMember.name}"`);
       return newMember;
     },
-    [notify]
+    [currentUser, data.members, deny, notify]
   );
 
   const updateMember = useCallback(
     (id: string, patch: Partial<MemberInput>) => {
+      const target = data.members.find((m) => m.id === id);
+      if (!target) return;
+      if (!canEditMember(currentUser, target)) {
+        deny();
+        return;
+      }
+      const allowedRoles = getAssignableRoles(currentUser);
       setData((prev) => ({
         ...prev,
         members: prev.members.map((m) => {
           if (m.id !== id) return m;
           const nextName = patch.name !== undefined ? patch.name.trim() : m.name;
+          const nextAccessRole =
+            patch.accessRole && allowedRoles.includes(patch.accessRole)
+              ? patch.accessRole
+              : m.accessRole;
           return {
             ...m,
-            ...patch,
             name: nextName,
             role: patch.role !== undefined ? patch.role.trim() || 'Thành viên' : m.role,
-            email: patch.email !== undefined ? patch.email.trim() || undefined : m.email,
+            accessRole: nextAccessRole,
+            email:
+              patch.email !== undefined
+                ? patch.email.trim().toLowerCase() || undefined
+                : m.email,
+            passwordHash: patch.password?.trim()
+              ? hashPassword(patch.password.trim())
+              : m.passwordHash,
+            color: patch.color ?? m.color,
             initials: getInitials(nextName),
           };
         }),
       }));
       notify('Đã cập nhật thông tin thành viên');
     },
-    [notify]
+    [currentUser, data.members, deny, notify]
   );
 
   const deleteMember = useCallback(
     (id: string) => {
-      setData((prev) => {
-        const target = prev.members.find((m) => m.id === id);
-        if (!target) return prev;
-        return {
-          ...prev,
-          members: prev.members.filter((m) => m.id !== id),
-          tasks: prev.tasks.map((t) =>
-            t.assigneeId === id ? { ...t, assigneeId: null } : t
-          ),
-          activities: recordActivity(prev.activities, 'đã xóa thành viên', target.name),
-        };
-      });
+      const target = data.members.find((m) => m.id === id);
+      if (!target) return;
+      if (!canDeleteMember(currentUser, target)) {
+        deny();
+        return;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
+      setData((prev) => ({
+        ...prev,
+        members: prev.members.filter((m) => m.id !== id),
+        tasks: prev.tasks.map((t) =>
+          t.assigneeId === id ? { ...t, assigneeId: null } : t
+        ),
+        activities: recordActivity(
+          prev.activities,
+          'đã xóa thành viên',
+          target.name,
+          actorId
+        ),
+      }));
       setFilters((prev) =>
         prev.assigneeId === id ? { ...prev, assigneeId: 'all' } : prev
       );
       notify('Đã xóa thành viên (các công việc đã chuyển sang Chưa giao)', 'info');
     },
-    [notify]
+    [currentUser, data.members, deny, notify]
   );
 
   const exportDataJSON = useCallback(() => {
+    if (!canExportData(currentUser)) {
+      deny();
+      return;
+    }
     const json = JSON.stringify(data, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -476,10 +817,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     a.click();
     URL.revokeObjectURL(url);
     notify('Đã xuất file sao lưu JSON');
-  }, [data, notify]);
+  }, [currentUser, data, deny, notify]);
 
   const importDataJSON = useCallback(
     (jsonString: string): boolean => {
+      if (!canImportOrResetData(currentUser)) {
+        deny();
+        return false;
+      }
       try {
         const parsed = JSON.parse(jsonString) as Partial<AppData>;
         if (
@@ -490,12 +835,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           notify('File JSON không đúng định dạng QLCV Pro', 'error');
           return false;
         }
-        setData({
-          projects: parsed.projects,
-          tasks: parsed.tasks,
-          members: parsed.members,
-          activities: Array.isArray(parsed.activities) ? parsed.activities : [],
-        });
+        setData(migrateData(parsed));
         setSelectedProjectId(null);
         notify('Đã nhập dữ liệu thành công');
         return true;
@@ -504,15 +844,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [notify]
+    [currentUser, deny, notify]
   );
 
   const resetToSeedData = useCallback(() => {
-    setData(createSeedData());
+    if (!canImportOrResetData(currentUser)) {
+      deny();
+      return;
+    }
+    const seed = createSeedData();
+    setData(seed);
+    setCurrentUserId(seed.members[0]?.id ?? null);
     setSelectedProjectId(null);
     setFilters(DEFAULT_FILTERS);
     notify('Đã khôi phục dữ liệu mẫu ban đầu', 'info');
-  }, [notify]);
+  }, [currentUser, deny, notify]);
 
   const allTags = useMemo(() => {
     const tagSet = new Set<string>();
@@ -535,13 +881,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (filters.tag !== 'all' && !task.tags.includes(filters.tag)) return false;
       if (filters.onlyOverdue && !isOverdue(task.dueDate, task.status)) return false;
+      if (
+        filters.onlyMine &&
+        currentUser &&
+        task.assigneeId !== currentUser.id &&
+        task.createdById !== currentUser.id
+      ) {
+        return false;
+      }
       if (query) {
         const haystack = [task.title, task.description, ...task.tags].join(' ').toLowerCase();
         if (!haystack.includes(query)) return false;
       }
       return true;
     });
-  }, [data.tasks, selectedProjectId, filters]);
+  }, [data.tasks, selectedProjectId, filters, currentUser]);
 
   const value: AppContextValue = {
     data,
@@ -549,6 +903,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     tasks: data.tasks,
     members: data.members,
     activities: data.activities,
+    currentUser,
+    login,
+    loginAsMember,
+    register,
+    logout,
     filteredTasks,
     allTags,
     activeView,

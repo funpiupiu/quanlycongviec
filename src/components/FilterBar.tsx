@@ -1,4 +1,4 @@
-import { AlertCircle, Filter, Search, X } from 'lucide-react';
+import { AlertCircle, Filter, Search, UserCheck, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { TaskPriority, TaskStatus } from '../types/task';
 import { PRIORITY_META, PRIORITY_ORDER, STATUS_META, STATUS_ORDER } from '../utils/helpers';
@@ -13,7 +13,8 @@ export function FilterBar() {
     filters.status !== 'all' ||
     filters.assigneeId !== 'all' ||
     filters.tag !== 'all' ||
-    filters.onlyOverdue;
+    filters.onlyOverdue ||
+    filters.onlyMine;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white/60 px-4 py-2.5 lg:px-6 dark:border-slate-800 dark:bg-slate-900/50">
@@ -120,6 +121,20 @@ export function FilterBar() {
         >
           <AlertCircle className="h-3.5 w-3.5" />
           Quá hạn
+        </button>
+
+        {/* My tasks toggle */}
+        <button
+          type="button"
+          onClick={() => setFilters((prev) => ({ ...prev, onlyMine: !prev.onlyMine }))}
+          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+            filters.onlyMine
+              ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+          }`}
+        >
+          <UserCheck className="h-3.5 w-3.5" />
+          Việc của tôi
         </button>
 
         {hasActiveFilters && (

@@ -5,6 +5,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   ListTodo,
+  LogOut,
   Moon,
   Pencil,
   Plus,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Project, ViewMode } from '../types/task';
+import { ACCESS_ROLE_META } from '../utils/helpers';
+import { canManageProjects } from '../utils/permissions';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -38,6 +41,8 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
     projects,
     tasks,
     members,
+    currentUser,
+    logout,
     selectedProjectId,
     setSelectedProjectId,
     theme,
@@ -128,14 +133,16 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             Dự án ({projects.length})
           </span>
-          <button
-            type="button"
-            onClick={onCreateProject}
-            className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
-            title="Tạo dự án mới"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
+          {canManageProjects(currentUser) && (
+            <button
+              type="button"
+              onClick={onCreateProject}
+              className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+              title="Tạo dự án mới"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         <div className="space-y-1">
@@ -179,17 +186,19 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
                   <span className="truncate">{project.name}</span>
                 </button>
                 <div className="ml-2 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onEditProject(project);
-                    }}
-                    className="hidden rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 group-hover:inline-flex dark:hover:bg-slate-700 dark:hover:text-slate-200"
-                    title="Chỉnh sửa dự án"
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </button>
+                  {canManageProjects(currentUser) && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditProject(project);
+                      }}
+                      className="hidden rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 group-hover:inline-flex dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                      title="Chỉnh sửa dự án"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </button>
+                  )}
                   <span className="text-xs text-slate-400">{count}</span>
                 </div>
               </div>
@@ -199,7 +208,39 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
       </div>
 
       {/* Footer */}
-      <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+      <div className="space-y-2.5 border-t border-slate-200 p-3 dark:border-slate-800">
+        {currentUser && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2 dark:border-slate-800 dark:bg-slate-800/50">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                style={{ backgroundColor: currentUser.color }}
+              >
+                {currentUser.initials}
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                  {currentUser.name}
+                </div>
+                <span
+                  className={`mt-0.5 inline-block rounded border px-1.5 py-0.2 text-[10px] font-semibold ${ACCESS_ROLE_META[currentUser.accessRole].badgeClass}`}
+                >
+                  {ACCESS_ROLE_META[currentUser.accessRole].label}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+              title="Đăng xuất"
+              aria-label="Đăng xuất"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={toggleTheme}

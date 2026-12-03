@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   CheckSquare,
+  Lock,
   MessageSquare,
   Plus,
   Send,
@@ -20,6 +21,13 @@ import {
   STATUS_ORDER,
   SUGGESTED_TAGS,
 } from '../utils/helpers';
+import {
+  canAssignAnyMember,
+  canComment,
+  canCreateTask,
+  canDeleteTask,
+  canEditTask,
+} from '../utils/permissions';
 
 interface TaskModalProps {
   task?: Task | null;
@@ -41,6 +49,7 @@ export function TaskModal({
   const {
     projects,
     members,
+    currentUser,
     selectedProjectId,
     addTask,
     updateTask,
@@ -49,6 +58,10 @@ export function TaskModal({
   } = useApp();
 
   const isEditing = Boolean(task);
+  const readOnly = task ? !canEditTask(currentUser, task) : !canCreateTask(currentUser);
+  const canDelete = Boolean(task && canDeleteTask(currentUser, task));
+  const allowAssignAny = canAssignAnyMember(currentUser);
+  const allowComment = canComment(currentUser);
 
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
@@ -57,7 +70,9 @@ export function TaskModal({
   const [projectId, setProjectId] = useState<string>(
     task?.projectId ?? initialProjectId ?? selectedProjectId ?? projects[0]?.id ?? ''
   );
-  const [assigneeId, setAssigneeId] = useState<string>(task?.assigneeId ?? '');
+  const [assigneeId, setAssigneeId] = useState<string>(
+    task?.assigneeId ?? (!allowAssignAny && currentUser ? currentUser.id : '')
+  );
   const [startDate, setStartDate] = useState<string>(
     task?.startDate ?? initialStartDate ?? ''
   );
@@ -180,7 +195,15 @@ export function TaskModal({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto p-5">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {readOnly && (
+              <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                <Lock className="h-4 w-4 shrink-0" />
+                <span>
+                  Bạn đang xem ở chế độ chỉ đọc theo phân quyền hiện tại.
+                </span>
+              </div>
+            )}
+            <fieldset disabled={readOnly} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               {/* Left 2 columns: Title, Description, Subtasks, Comments */}
               <div className="space-y-5 lg:col-span-2">
                 <div>
@@ -341,29 +364,31 @@ export function TaskModal({
                       </div>
                     )}
 
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={commentText}
-                        onChange={(e) => setCommentText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleSendComment();
-                          }
-                        }}
-                        placeholder="Viết bình luận hoặc cập nhật tiến độ..."
-                        className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSendComment}
-                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        Gửi
-                      </button>
-                    </div>
+                    {allowComment && (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={commentText}
+                          onChange={(e) => setCommentText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleSendComment();
+                            }
+                          }}
+                          placeholder="Viết bình luận hoặc cập nhật tiến độ..."
+                          className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSendComment}
+                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          Gửi
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -431,7 +456,10 @@ export function TaskModal({
                     className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
                     <option value="">Chưa giao</option>
-                    {members.map((m) => (
+                    {(allowAssignAny
+                      ? members
+                      : members.filter((m) => m.id === currentUser?.id)
+                    ).map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.name} ({m.role})
                       </option>
@@ -553,12 +581,12 @@ export function TaskModal({
                   </div>
                 </div>
               </div>
-            </div>
+            </fieldset>
           </div>
 
           {/* Footer */}
           <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/80 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900">
-            {isEditing ? (
+            {canDelete ? (
               confirmDelete ? (
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
@@ -601,12 +629,14 @@ export function TaskModal({
               >
                 Đóng
               </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
-              >
-                {isEditing ? 'Lưu thay đổi' : 'Tạo công việc'}
-              </button>
+              {!readOnly && (
+                <button
+                  type="submit"
+                  className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
+                >
+                  {isEditing ? 'Lưu thay đổi' : 'Tạo công việc'}
+                </button>
+              )}
             </div>
           </div>
         </form>

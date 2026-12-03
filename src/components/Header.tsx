@@ -12,6 +12,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { ViewMode } from '../types/task';
+import {
+  canCreateTask,
+  canExportData,
+  canImportOrResetData,
+  canManageMembers,
+} from '../utils/permissions';
 
 interface HeaderProps {
   onOpenSidebar: () => void;
@@ -38,6 +44,7 @@ export function Header({
   const {
     activeView,
     projects,
+    currentUser,
     selectedProjectId,
     filters,
     setFilters,
@@ -45,6 +52,8 @@ export function Header({
     importDataJSON,
     resetToSeedData,
   } = useApp();
+
+  const showDataMenu = canExportData(currentUser) || canImportOrResetData(currentUser);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -133,7 +142,7 @@ export function Header({
           )}
         </div>
 
-        {activeView === 'members' && (
+        {activeView === 'members' && canManageMembers(currentUser) && (
           <button
             type="button"
             onClick={onCreateMember}
@@ -144,68 +153,78 @@ export function Header({
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={onCreateTask}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-colors hover:bg-indigo-700 active:scale-[0.99]"
-        >
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">Tạo công việc</span>
-          <span className="sm:hidden">Tạo</span>
-        </button>
-
-        <div className="relative" ref={menuRef}>
+        {canCreateTask(currentUser) && (
           <button
             type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className="rounded-xl border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            title="Quản lý dữ liệu"
-            aria-label="Tùy chọn dữ liệu"
+            onClick={onCreateTask}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-colors hover:bg-indigo-700 active:scale-[0.99]"
           >
-            <MoreVertical className="h-4 w-4" />
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Tạo công việc</span>
+            <span className="sm:hidden">Tạo</span>
           </button>
+        )}
 
-          {menuOpen && (
-            <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  exportDataJSON();
-                  setMenuOpen(false);
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                <Download className="h-4 w-4 text-indigo-500" />
-                <span>Xuất sao lưu JSON</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                <Upload className="h-4 w-4 text-emerald-500" />
-                <span>Nhập dữ liệu JSON</span>
-              </button>
-              <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
-              <button
-                type="button"
-                onClick={handleReset}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>Khôi phục dữ liệu mẫu</span>
-              </button>
-            </div>
-          )}
+        {showDataMenu && (
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              title="Quản lý dữ liệu"
+              aria-label="Tùy chọn dữ liệu"
+            >
+              <MoreVertical className="h-4 w-4" />
+            </button>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </div>
+            {menuOpen && (
+              <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                {canExportData(currentUser) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportDataJSON();
+                      setMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    <Download className="h-4 w-4 text-indigo-500" />
+                    <span>Xuất sao lưu JSON</span>
+                  </button>
+                )}
+                {canImportOrResetData(currentUser) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                      <Upload className="h-4 w-4 text-emerald-500" />
+                      <span>Nhập dữ liệu JSON</span>
+                    </button>
+                    <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>Khôi phục dữ liệu mẫu</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </div>
+        )}
       </div>
     </header>
   );

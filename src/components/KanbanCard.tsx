@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Calendar, CheckSquare, MessageSquare } from 'lucide-react';
+import { Calendar, CheckSquare, Lock, MessageSquare } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Task, TaskStatus } from '../types/task';
 import {
@@ -11,6 +11,7 @@ import {
   STATUS_META,
   STATUS_ORDER,
 } from '../utils/helpers';
+import { canEditTask, canMoveTask } from '../utils/permissions';
 
 interface KanbanCardProps {
   task: Task;
@@ -19,7 +20,9 @@ interface KanbanCardProps {
 }
 
 export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProps) {
-  const { projects, members, moveTaskStatus } = useApp();
+  const { projects, members, currentUser, moveTaskStatus } = useApp();
+  const canMove = canMoveTask(currentUser, task);
+  const canEdit = canEditTask(currentUser, task);
 
   const {
     attributes,
@@ -30,6 +33,7 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
     isDragging,
   } = useSortable({
     id: task.id,
+    disabled: !canMove,
     data: {
       type: 'task',
       task,
@@ -57,7 +61,9 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
       {...attributes}
       {...listeners}
       onClick={() => onSelect(task)}
-      className={`group cursor-grab rounded-xl border bg-white p-3.5 shadow-2xs transition-all select-none active:cursor-grabbing dark:bg-slate-900 ${
+      className={`group rounded-xl border bg-white p-3.5 shadow-2xs transition-all select-none dark:bg-slate-900 ${
+        canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+      } ${
         isDragging
           ? 'border-indigo-400 opacity-40 dark:border-indigo-600'
           : isOverlay
@@ -151,24 +157,31 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
         </div>
 
         <div className="flex items-center gap-1.5">
+          {!canEdit && (
+            <span title="Chỉ xem theo phân quyền">
+              <Lock className="h-3 w-3 text-slate-400" />
+            </span>
+          )}
           {/* Quick status select for mobile/accessibility */}
-          <select
-            value={task.status}
-            onClick={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              e.stopPropagation();
-              moveTaskStatus(task.id, e.target.value as TaskStatus);
-            }}
-            aria-label="Chuyển trạng thái"
-            className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[10px] text-slate-600 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-          >
-            {STATUS_ORDER.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_META[s].label}
-              </option>
-            ))}
-          </select>
+          {canMove && (
+            <select
+              value={task.status}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                e.stopPropagation();
+                moveTaskStatus(task.id, e.target.value as TaskStatus);
+              }}
+              aria-label="Chuyển trạng thái"
+              className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[10px] text-slate-600 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            >
+              {STATUS_ORDER.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_META[s].label}
+                </option>
+              ))}
+            </select>
+          )}
 
           {assignee && (
             <span

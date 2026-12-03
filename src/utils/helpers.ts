@@ -1,4 +1,4 @@
-import type { Task, TaskPriority, TaskStatus } from '../types/task';
+import type { AccessRole, Task, TaskPriority, TaskStatus } from '../types/task';
 
 export const STATUS_ORDER: TaskStatus[] = ['todo', 'in_progress', 'review', 'done'];
 
@@ -192,6 +192,68 @@ export function diffDays(startISO: string, endISO: string): number {
   const s = parseISODate(startISO).getTime();
   const e = parseISODate(endISO).getTime();
   return Math.round((e - s) / 86400000);
+}
+
+export const ACCESS_ROLE_ORDER: AccessRole[] = ['admin', 'manager', 'member', 'viewer'];
+
+export const ACCESS_ROLE_META: Record<
+  AccessRole,
+  {
+    label: string;
+    shortLabel: string;
+    description: string;
+    badgeClass: string;
+    dotClass: string;
+  }
+> = {
+  admin: {
+    label: 'Quản trị viên',
+    shortLabel: 'Admin',
+    description: 'Toàn quyền dự án, công việc, thành viên, phân quyền và dữ liệu.',
+    badgeClass:
+      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
+    dotClass: 'bg-rose-500',
+  },
+  manager: {
+    label: 'Quản lý dự án',
+    shortLabel: 'Quản lý',
+    description: 'Tạo/sửa dự án, quản lý mọi công việc và thêm thành viên cấp thấp hơn.',
+    badgeClass:
+      'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/60',
+    dotClass: 'bg-indigo-500',
+  },
+  member: {
+    label: 'Thành viên',
+    shortLabel: 'Thành viên',
+    description: 'Tạo công việc và chỉnh sửa/cập nhật các việc được giao hoặc tự tạo.',
+    badgeClass:
+      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60',
+    dotClass: 'bg-emerald-500',
+  },
+  viewer: {
+    label: 'Người xem',
+    shortLabel: 'Chỉ xem',
+    description: 'Chỉ xem dữ liệu, biểu đồ, lịch biểu và báo cáo (không chỉnh sửa).',
+    badgeClass:
+      'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    dotClass: 'bg-slate-400',
+  },
+};
+
+export function hashPassword(raw: string): string {
+  const input = `qlcv_salt_2026::${raw}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const part1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const part2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `qlcv_h1_${part1}${part2}`;
 }
 
 export function getEffectiveDateRange(task: Task): { start: string; end: string } | null {
