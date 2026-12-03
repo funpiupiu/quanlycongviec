@@ -154,6 +154,11 @@ interface AppContextValue {
   activeTimer: ActiveTimer | null;
   startTimer: (taskId: string) => void;
   stopTimer: () => Promise<void>;
+  logTaskMinutes: (
+    taskId: string,
+    minutes: number,
+    activityPrefix?: string
+  ) => Promise<boolean>;
   readNotificationIds: string[];
   markNotificationsRead: (ids: string[]) => void;
   updateOwnProfile: (patch: {
@@ -1031,6 +1036,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [activeTimer, currentUser, data.projects, data.tasks, deny, notify, stopTimer]
   );
 
+  const logTaskMinutes = useCallback(
+    async (
+      taskId: string,
+      minutes: number,
+      activityPrefix?: string
+    ): Promise<boolean> => {
+      const rounded = Math.round(minutes);
+      if (rounded <= 0) return false;
+      const target = data.tasks.find((t) => t.id === taskId);
+      const project = target
+        ? data.projects.find((p) => p.id === target.projectId) ?? null
+        : null;
+      if (!target || !canEditTask(currentUser, target, project)) {
+        return false;
+      }
+
+      const nextMinutes = (target.loggedMinutes ?? 0) + rounded;
+      const { error } = await supabase
+        .from('tasks')
+        .update({ logged_minutes: nextMinutes, updated_at: new Date().toISOString() })
+        .eq('id', target.id);
+
+      if (error) {
+        notify(`Không thể lưu thời gian Pomodoro: ${error.message}`, 'error');
+        return false;
+      }
+
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === target.id ? { ...t, loggedMinutes: nextMinutes } : t
+        ),
+      }));
+      await logActivity(
+        activityPrefix ?? `đã hoàn thành phiên Pomodoro ${rounded} phút cho`,
+        target.title,
+        currentUser?.id ?? ''
+      );
+      notify(`Đã lưu ${rounded} phút Pomodoro vào "${target.title}"`);
+      return true;
+    },
+    [currentUser, data.projects, data.tasks, logActivity, notify]
+  );
+
   const markNotificationsRead = useCallback((ids: string[]) => {
     if (ids.length === 0) return;
     setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])).slice(-100));
@@ -1555,6 +1604,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     activeTimer,
     startTimer,
     stopTimer,
+    logTaskMinutes,
     readNotificationIds,
     markNotificationsRead,
     updateOwnProfile,

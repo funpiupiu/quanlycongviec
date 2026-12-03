@@ -8,12 +8,15 @@ import {
   Menu,
   MoreVertical,
   Pause,
+  Play,
   Plus,
   RotateCcw,
+  Timer,
   Upload,
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { formatPomodoroClock, usePomodoro } from '../context/PomodoroContext';
 import type { Project, Task, ViewMode } from '../types/task';
 import { exportTasksToCSV, formatTimerClock } from '../utils/helpers';
 import {
@@ -67,6 +70,18 @@ export function Header({
     resetToSeedData,
     notify,
   } = useApp();
+
+  const {
+    phase: pomoPhase,
+    isRunning: pomoRunning,
+    remainingSec: pomoRemaining,
+    totalSec: pomoTotal,
+    openModal: openPomodoro,
+    toggleRun: togglePomodoro,
+  } = usePomodoro();
+
+  const pomoActive = pomoRunning || pomoRemaining < pomoTotal;
+  const pomoIsFocus = pomoPhase === 'focus';
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -196,6 +211,57 @@ export function Header({
               <Pause className="h-3 w-3" />
             </button>
           </div>
+        )}
+
+        {/* Pomodoro Timer Pill / Trigger */}
+        {pomoActive ? (
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              pomoIsFocus
+                ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => openPomodoro()}
+              className="inline-flex items-center gap-1.5 hover:underline"
+              title="Mở bộ đếm giờ Pomodoro"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  pomoRunning ? 'animate-pulse' : ''
+                } ${pomoIsFocus ? 'bg-rose-500' : 'bg-emerald-500'}`}
+              />
+              <span className="font-mono">{formatPomodoroClock(pomoRemaining)}</span>
+            </button>
+            <button
+              type="button"
+              onClick={togglePomodoro}
+              className={`rounded-md p-1 text-white ${
+                pomoIsFocus
+                  ? 'bg-rose-600 hover:bg-rose-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
+              title={pomoRunning ? 'Tạm dừng Pomodoro' : 'Tiếp tục Pomodoro'}
+            >
+              {pomoRunning ? (
+                <Pause className="h-3 w-3" />
+              ) : (
+                <Play className="h-3 w-3" />
+              )}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openPomodoro()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-300 hover:bg-rose-50/60 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-rose-700 dark:hover:text-rose-300"
+            title="Mở bộ đếm giờ Pomodoro tập trung"
+          >
+            <Timer className="h-3.5 w-3.5 text-rose-500" />
+            <span className="hidden md:inline">Pomodoro</span>
+          </button>
         )}
 
         {/* Command Palette Trigger */}

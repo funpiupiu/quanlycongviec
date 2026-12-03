@@ -23,7 +23,7 @@
 - **Hôm nay (Tập trung hàng ngày)**: Màn hình gọn nhẹ hiển thị việc quá hạn (có nút dời sang hôm nay 1 chạm), việc cần làm hôm nay, việc sắp tới 7 ngày và ô thêm việc nhanh (`Enter`).
 - **Báo cáo tiến độ nhanh**: Tự động tổng hợp báo cáo theo ngày/tuần/dự án với nút **Sao chép gửi Zalo / Chat** và **In / Lưu PDF**.
 - **Bảng lệnh nhanh (`Ctrl+K`) & Trung tâm thông báo**: Tìm kiếm tức thì công việc, dự án, thành viên hoặc chạy lệnh nhanh; chuông thông báo nhắc việc quá hạn, sắp đến hạn và hoạt động nhóm.
-- **Bấm giờ làm việc (Time Tracker) & Nhân bản công việc**: Bấm giờ trực tiếp theo từng công việc, tự động cộng thời gian làm thực tế và nhân bản nhanh công việc mẫu.
+- **Bấm giờ làm việc (Time Tracker) & Bộ đếm giờ Pomodoro tập trung**: Bấm giờ trực tiếp theo từng công việc hoặc dùng **Pomodoro** (25 phút tập trung / 5 phút nghỉ ngắn / 15 phút nghỉ dài, tùy chỉnh mẫu 50/10, 15/3), chuông Web Audio, pill đếm ngược trên thanh tiêu đề và tự động ghi nhận thời gian vào công việc trên Supabase.
 - **Thao tác hàng loạt & Xuất báo cáo Excel (CSV)**: Chọn nhiều dòng trong Danh sách để đổi trạng thái/ưu tiên/người thực hiện/xóa hàng loạt và xuất file `.csv` chuẩn UTF-8 mở mượt trong Excel.
 - **Hồ sơ cá nhân & Đổi mật khẩu**: Mỗi thành viên tự cập nhật tên, chức vụ, màu avatar và đổi mật khẩu bảo mật.
 - **Cơ sở dữ liệu & Đồng bộ thời gian thực (Supabase PostgreSQL + Auth + Realtime)**:

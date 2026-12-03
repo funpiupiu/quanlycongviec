@@ -10,6 +10,7 @@ import { ListView } from './components/ListView';
 import { MemberModal } from './components/MemberModal';
 import { MembersView } from './components/MembersView';
 import { MyDayView } from './components/MyDayView';
+import { PomodoroModal } from './components/PomodoroModal';
 import { ProfileModal } from './components/ProfileModal';
 import { ProjectModal } from './components/ProjectModal';
 import { QuickReportModal } from './components/QuickReportModal';
@@ -18,6 +19,7 @@ import { TaskModal } from './components/TaskModal';
 import { TimelineView } from './components/TimelineView';
 import { ToastContainer } from './components/ToastContainer';
 import { AppProvider, useApp } from './context/AppContext';
+import { PomodoroProvider, usePomodoro } from './context/PomodoroContext';
 import type { Member, Project, Task, TaskStatus } from './types/task';
 import { canCreateTask } from './utils/permissions';
 
@@ -41,6 +43,7 @@ interface MemberModalState {
 
 function WorkspaceShell() {
   const { activeView, tasks, currentUser, authLoading } = useApp();
+  const { isOpen: pomodoroOpen, closeModal: closePomodoro } = usePomodoro();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [taskModal, setTaskModal] = useState<TaskModalState>({ open: false });
   const [projectModal, setProjectModal] = useState<ProjectModalState>({ open: false });
@@ -75,6 +78,7 @@ function WorkspaceShell() {
         setCommandPaletteOpen(false);
         setProfileModalOpen(false);
         setReportModalOpen(false);
+        closePomodoro();
         setTaskModal({ open: false });
         setProjectModal({ open: false });
         setMemberModal({ open: false });
@@ -92,7 +96,8 @@ function WorkspaceShell() {
         !memberModal.open &&
         !commandPaletteOpen &&
         !profileModalOpen &&
-        !reportModalOpen
+        !reportModalOpen &&
+        !pomodoroOpen
       ) {
         e.preventDefault();
         setTaskModal({ open: true, task: null, initialStatus: 'todo' });
@@ -109,6 +114,8 @@ function WorkspaceShell() {
     commandPaletteOpen,
     profileModalOpen,
     reportModalOpen,
+    pomodoroOpen,
+    closePomodoro,
   ]);
 
   if (authLoading) {
@@ -249,6 +256,7 @@ function WorkspaceShell() {
         />
       )}
 
+      <PomodoroModal />
       <ToastContainer />
     </div>
   );
@@ -257,7 +265,9 @@ function WorkspaceShell() {
 export function App() {
   return (
     <AppProvider>
-      <WorkspaceShell />
+      <PomodoroProvider>
+        <WorkspaceShell />
+      </PomodoroProvider>
     </AppProvider>
   );
 }

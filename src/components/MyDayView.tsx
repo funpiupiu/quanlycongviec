@@ -11,8 +11,10 @@ import {
   Play,
   Plus,
   Sparkles,
+  Timer,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { usePomodoro } from '../context/PomodoroContext';
 import type { Task, TaskPriority } from '../types/task';
 import {
   addDays,
@@ -59,6 +61,7 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
     moveTaskStatus,
   } = useApp();
 
+  const { openModal: openPomodoro } = usePomodoro();
   const [scope, setScope] = useState<'mine' | 'team'>('mine');
   const [quickTitle, setQuickTitle] = useState('');
   const [quickOffset, setQuickOffset] = useState<0 | 1 | 3>(0);
@@ -270,6 +273,17 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
             </button>
           )}
 
+          {!isDone && (
+            <button
+              type="button"
+              onClick={() => openPomodoro(task.id)}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
+              title="Tập trung Pomodoro cho việc này"
+            >
+              <Timer className="h-3 w-3" />
+            </button>
+          )}
+
           {!isDone && allowEdit && (
             <button
               type="button"
@@ -343,6 +357,15 @@ export function MyDayView({ onSelectTask, onOpenReport }: MyDayViewProps) {
                 Toàn nhóm
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => openPomodoro()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+            >
+              <Timer className="h-3.5 w-3.5" />
+              Pomodoro
+            </button>
 
             <button
               type="button"

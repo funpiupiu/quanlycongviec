@@ -14,12 +14,14 @@ import {
   Plus,
   Search,
   Sun,
+  Timer,
   User,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { usePomodoro } from '../context/PomodoroContext';
 import type { Task } from '../types/task';
 import { exportTasksToCSV, STATUS_META } from '../utils/helpers';
 import { canCreateTask, canExportData } from '../utils/permissions';
@@ -61,6 +63,7 @@ export function CommandPalette({
     logout,
     notify,
   } = useApp();
+  const { openModal: openPomodoro } = usePomodoro();
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -110,6 +113,17 @@ export function CommandPalette({
         onRun: () => {
           setActiveView('today');
           onClose();
+        },
+      },
+      {
+        id: 'act_pomodoro',
+        group: 'Hành động nhanh',
+        label: 'Mở bộ đếm giờ Pomodoro tập trung',
+        subtitle: '25 phút tập trung • 5 phút nghỉ',
+        icon: <Timer className="h-4 w-4 text-rose-500" />,
+        onRun: () => {
+          onClose();
+          openPomodoro();
         },
       },
       {
@@ -348,6 +362,8 @@ export function CommandPalette({
     onCreateTask,
     onSelectTask,
     onOpenProfile,
+    onOpenReport,
+    openPomodoro,
   ]);
 
   useEffect(() => {
