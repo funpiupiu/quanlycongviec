@@ -87,6 +87,7 @@ export function createSeedData(): AppData {
       startDate: toISODate(addDays(now, -7)),
       dueDate: toISODate(addDays(now, -3)),
       estimatedHours: 8,
+      loggedMinutes: 450,
       tags: ['UI/UX', 'Frontend'],
       subtasks: [
         { id: 'sub_1_1', title: 'Chốt bảng màu Tailwind v4', completed: true },
@@ -118,6 +119,7 @@ export function createSeedData(): AppData {
       startDate: toISODate(addDays(now, -3)),
       dueDate: toISODate(addDays(now, 0)),
       estimatedHours: 6,
+      loggedMinutes: 210,
       tags: ['Frontend', 'Tối ưu'],
       subtasks: [
         { id: 'sub_2_1', title: 'Cấu hình DndContext và PointerSensor', completed: true },
@@ -170,6 +172,7 @@ export function createSeedData(): AppData {
       startDate: toISODate(addDays(now, -2)),
       dueDate: toISODate(addDays(now, 1)),
       estimatedHours: 5,
+      loggedMinutes: 260,
       tags: ['Backend', 'Tài liệu'],
       subtasks: [
         { id: 'sub_4_1', title: 'Mô tả cấu trúc JSON Backup', completed: true },
@@ -222,6 +225,7 @@ export function createSeedData(): AppData {
       startDate: toISODate(addDays(now, -2)),
       dueDate: toISODate(addDays(now, 2)),
       estimatedHours: 10,
+      loggedMinutes: 185,
       tags: ['Nội dung'],
       subtasks: [
         { id: 'sub_6_1', title: 'Viết bài thông báo ra mắt', completed: true },
@@ -268,6 +272,7 @@ export function createSeedData(): AppData {
       startDate: toISODate(addDays(now, -9)),
       dueDate: toISODate(addDays(now, -5)),
       estimatedHours: 4,
+      loggedMinutes: 240,
       tags: ['Nội dung', 'Tài liệu'],
       subtasks: [],
       comments: [],

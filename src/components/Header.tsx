@@ -1,29 +1,33 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Command,
   Download,
+  FileSpreadsheet,
   Menu,
   MoreVertical,
+  Pause,
   Plus,
   RotateCcw,
-  Search,
   Upload,
   UserPlus,
-  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { ViewMode } from '../types/task';
+import type { Task, ViewMode } from '../types/task';
+import { exportTasksToCSV, formatTimerClock } from '../utils/helpers';
 import {
   canCreateTask,
   canExportData,
   canImportOrResetData,
   canManageMembers,
 } from '../utils/permissions';
+import { NotificationCenter } from './NotificationCenter';
 
 interface HeaderProps {
   onOpenSidebar: () => void;
   onCreateTask: () => void;
   onCreateMember: () => void;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
+  onOpenCommandPalette: () => void;
+  onSelectTask: (task: Task) => void;
 }
 
 const VIEW_TITLES: Record<ViewMode, string> = {
@@ -39,27 +43,47 @@ export function Header({
   onOpenSidebar,
   onCreateTask,
   onCreateMember,
-  searchInputRef,
+  onOpenCommandPalette,
+  onSelectTask,
 }: HeaderProps) {
   const {
     activeView,
     projects,
+    tasks,
+    members,
     currentUser,
     selectedProjectId,
-    filters,
-    setFilters,
+    activeTimer,
+    stopTimer,
     exportDataJSON,
     importDataJSON,
     resetToSeedData,
+    notify,
   } = useApp();
 
-  const showDataMenu = canExportData(currentUser) || canImportOrResetData(currentUser);
-
   const [menuOpen, setMenuOpen] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
+  const timerTask = activeTimer
+    ? tasks.find((t) => t.id === activeTimer.taskId)
+    : undefined;
+  const showDataMenu = canExportData(currentUser) || canImportOrResetData(currentUser);
+
+  useEffect(() => {
+    if (!activeTimer) {
+      setElapsedSec(0);
+      return;
+    }
+    const tick = () => {
+      setElapsedSec(Math.max(0, Math.floor((Date.now() - activeTimer.startedAt) / 1000)));
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [activeTimer]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -118,29 +142,46 @@ export function Header({
         </div>
       </div>
 
-      {/* Right: Search + Create + Data Menu */}
-      <div className="flex items-center gap-2 sm:gap-3">
-        <div className="relative hidden w-56 sm:block md:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={filters.search}
-            onChange={(e) => setFilters((prev) => ({ ...prev, search: e.target.value }))}
-            placeholder="Tìm công việc, thẻ... (Ctrl+K)"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
-          />
-          {filters.search && (
+      {/* Right: Active Timer + Command Palette + Notifications + Create + Data Menu */}
+      <div className="flex items-center gap-2">
+        {timerTask && (
+          <div className="hidden items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 md:inline-flex dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
             <button
               type="button"
-              onClick={() => setFilters((prev) => ({ ...prev, search: '' }))}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              aria-label="Xóa tìm kiếm"
+              onClick={() => onSelectTask(timerTask)}
+              className="max-w-[130px] truncate hover:underline"
+              title={timerTask.title}
             >
-              <X className="h-3.5 w-3.5" />
+              {timerTask.title}
             </button>
-          )}
-        </div>
+            <span className="font-mono">{formatTimerClock(elapsedSec)}</span>
+            <button
+              type="button"
+              onClick={stopTimer}
+              className="rounded-md bg-emerald-600 p-1 text-white hover:bg-emerald-700"
+              title="Dừng và lưu thời gian"
+            >
+              <Pause className="h-3 w-3" />
+            </button>
+          </div>
+        )}
+
+        {/* Command Palette Trigger */}
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:border-indigo-300 hover:bg-white hover:text-slate-800 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          title="Mở bảng lệnh nhanh (Ctrl+K)"
+        >
+          <Command className="h-3.5 w-3.5 text-indigo-500" />
+          <span className="hidden md:inline">Tìm nhanh / Lệnh...</span>
+          <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 sm:inline dark:border-slate-700 dark:bg-slate-900">
+            Ctrl+K
+          </kbd>
+        </button>
+
+        <NotificationCenter onSelectTask={onSelectTask} />
 
         {activeView === 'members' && canManageMembers(currentUser) && (
           <button
@@ -178,19 +219,33 @@ export function Header({
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+              <div className="absolute right-0 z-30 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                 {canExportData(currentUser) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportDataJSON();
-                      setMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                  >
-                    <Download className="h-4 w-4 text-indigo-500" />
-                    <span>Xuất sao lưu JSON</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exportTasksToCSV(tasks, projects, members);
+                        notify(`Đã xuất ${tasks.length} công việc ra Excel (CSV)`);
+                        setMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                      <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                      <span>Xuất báo cáo Excel (CSV)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exportDataJSON();
+                        setMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                      <Download className="h-4 w-4 text-indigo-500" />
+                      <span>Xuất sao lưu JSON</span>
+                    </button>
+                  </>
                 )}
                 {canImportOrResetData(currentUser) && (
                   <>
@@ -199,7 +254,7 @@ export function Header({
                       onClick={() => fileInputRef.current?.click()}
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
-                      <Upload className="h-4 w-4 text-emerald-500" />
+                      <Upload className="h-4 w-4 text-sky-500" />
                       <span>Nhập dữ liệu JSON</span>
                     </button>
                     <div className="my-1 border-t border-slate-100 dark:border-slate-700" />

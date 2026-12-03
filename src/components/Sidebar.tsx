@@ -23,6 +23,7 @@ interface SidebarProps {
   onClose: () => void;
   onCreateProject: () => void;
   onEditProject: (project: Project) => void;
+  onOpenProfile: () => void;
 }
 
 const NAV_ITEMS: { id: ViewMode; label: string; icon: typeof LayoutDashboard }[] = [
@@ -34,7 +35,13 @@ const NAV_ITEMS: { id: ViewMode; label: string; icon: typeof LayoutDashboard }[]
   { id: 'members', label: 'Thành viên', icon: Users },
 ];
 
-export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: SidebarProps) {
+export function Sidebar({
+  isOpen,
+  onClose,
+  onCreateProject,
+  onEditProject,
+  onOpenProfile,
+}: SidebarProps) {
   const {
     activeView,
     setActiveView,
@@ -211,7 +218,15 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
       <div className="space-y-2.5 border-t border-slate-200 p-3 dark:border-slate-800">
         {currentUser && (
           <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2 dark:border-slate-800 dark:bg-slate-800/50">
-            <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                onOpenProfile();
+                onClose();
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left hover:opacity-85"
+              title="Cài đặt tài khoản & đổi mật khẩu"
+            >
               <span
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
                 style={{ backgroundColor: currentUser.color }}
@@ -228,7 +243,7 @@ export function Sidebar({ isOpen, onClose, onCreateProject, onEditProject }: Sid
                   {ACCESS_ROLE_META[currentUser.accessRole].label}
                 </span>
               </div>
-            </div>
+            </button>
             <button
               type="button"
               onClick={logout}

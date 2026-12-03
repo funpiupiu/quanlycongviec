@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { CalendarView } from './components/CalendarView';
+import { CommandPalette } from './components/CommandPalette';
 import { DashboardView } from './components/DashboardView';
 import { FilterBar } from './components/FilterBar';
 import { Header } from './components/Header';
@@ -8,6 +9,7 @@ import { KanbanView } from './components/KanbanView';
 import { ListView } from './components/ListView';
 import { MemberModal } from './components/MemberModal';
 import { MembersView } from './components/MembersView';
+import { ProfileModal } from './components/ProfileModal';
 import { ProjectModal } from './components/ProjectModal';
 import { Sidebar } from './components/Sidebar';
 import { TaskModal } from './components/TaskModal';
@@ -41,9 +43,10 @@ function WorkspaceShell() {
   const [taskModal, setTaskModal] = useState<TaskModalState>({ open: false });
   const [projectModal, setProjectModal] = useState<ProjectModalState>({ open: false });
   const [memberModal, setMemberModal] = useState<MemberModalState>({ open: false });
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
-  // Sync live task if modal is open and comments/subtasks change
+  // Sync live task if modal is open and comments/subtasks/timer change
   const activeModalTask = taskModal.task
     ? (tasks.find((t) => t.id === taskModal.task?.id) ?? taskModal.task)
     : null;
@@ -59,11 +62,15 @@ function WorkspaceShell() {
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        if (currentUser) {
+          setCommandPaletteOpen((prev) => !prev);
+        }
         return;
       }
 
       if (e.key === 'Escape') {
+        setCommandPaletteOpen(false);
+        setProfileModalOpen(false);
         setTaskModal({ open: false });
         setProjectModal({ open: false });
         setMemberModal({ open: false });
@@ -78,7 +85,9 @@ function WorkspaceShell() {
         e.key.toLowerCase() === 'n' &&
         !taskModal.open &&
         !projectModal.open &&
-        !memberModal.open
+        !memberModal.open &&
+        !commandPaletteOpen &&
+        !profileModalOpen
       ) {
         e.preventDefault();
         setTaskModal({ open: true, task: null, initialStatus: 'todo' });
@@ -87,7 +96,14 @@ function WorkspaceShell() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentUser, taskModal.open, projectModal.open, memberModal.open]);
+  }, [
+    currentUser,
+    taskModal.open,
+    projectModal.open,
+    memberModal.open,
+    commandPaletteOpen,
+    profileModalOpen,
+  ]);
 
   if (!currentUser) {
     return (
@@ -105,6 +121,7 @@ function WorkspaceShell() {
         onClose={() => setSidebarOpen(false)}
         onCreateProject={() => setProjectModal({ open: true, project: null })}
         onEditProject={(project) => setProjectModal({ open: true, project })}
+        onOpenProfile={() => setProfileModalOpen(true)}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -114,7 +131,8 @@ function WorkspaceShell() {
             setTaskModal({ open: true, task: null, initialStatus: 'todo' })
           }
           onCreateMember={() => setMemberModal({ open: true, member: null })}
-          searchInputRef={searchInputRef}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onSelectTask={(task) => setTaskModal({ open: true, task })}
         />
 
         {activeView !== 'dashboard' && activeView !== 'members' && <FilterBar />}
@@ -162,6 +180,21 @@ function WorkspaceShell() {
           )}
         </main>
       </div>
+
+      {commandPaletteOpen && (
+        <CommandPalette
+          onClose={() => setCommandPaletteOpen(false)}
+          onSelectTask={(task) => setTaskModal({ open: true, task })}
+          onCreateTask={() =>
+            setTaskModal({ open: true, task: null, initialStatus: 'todo' })
+          }
+          onOpenProfile={() => setProfileModalOpen(true)}
+        />
+      )}
+
+      {profileModalOpen && (
+        <ProfileModal onClose={() => setProfileModalOpen(false)} />
+      )}
 
       {taskModal.open && (
         <TaskModal

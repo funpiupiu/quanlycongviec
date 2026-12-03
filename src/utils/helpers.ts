@@ -1,4 +1,4 @@
-import type { AccessRole, Task, TaskPriority, TaskStatus } from '../types/task';
+import type { AccessRole, Member, Project, Task, TaskPriority, TaskStatus } from '../types/task';
 
 export const STATUS_ORDER: TaskStatus[] = ['todo', 'in_progress', 'review', 'done'];
 
@@ -265,4 +265,80 @@ export function getEffectiveDateRange(task: Task): { start: string; end: string 
   if (e) return { start: e, end: e };
   if (s) return { start: s, end: s };
   return null;
+}
+
+export function formatDuration(totalMinutes: number): string {
+  const mins = Math.max(0, Math.round(totalMinutes));
+  if (mins < 60) return `${mins}p`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m === 0 ? `${h}g` : `${h}g ${m}p`;
+}
+
+export function formatTimerClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
+function escapeCSVCell(val: string | number | null | undefined): string {
+  const str = String(val ?? '');
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function exportTasksToCSV(
+  tasks: Task[],
+  projects: Project[],
+  members: Member[]
+): void {
+  const headers = [
+    'Tiêu đề',
+    'Dự án',
+    'Trạng thái',
+    'Độ ưu tiên',
+    'Người thực hiện',
+    'Ngày bắt đầu',
+    'Hạn chót',
+    'Giờ ước tính',
+    'Thời gian đã làm',
+    'Tiến độ việc con',
+    'Nhãn',
+  ];
+
+  const rows = tasks.map((t) => {
+    const project = projects.find((p) => p.id === t.projectId);
+    const assignee = members.find((m) => m.id === t.assigneeId);
+    const subDone = t.subtasks.filter((s) => s.completed).length;
+    const subStr = t.subtasks.length > 0 ? `${subDone}/${t.subtasks.length}` : '-';
+    return [
+      t.title,
+      project?.name ?? '-',
+      STATUS_META[t.status].label,
+      PRIORITY_META[t.priority].label,
+      assignee?.name ?? 'Chưa giao',
+      t.startDate ?? '-',
+      t.dueDate ?? '-',
+      t.estimatedHours ?? '-',
+      formatDuration(t.loggedMinutes ?? 0),
+      subStr,
+      t.tags.join(', '),
+    ]
+      .map(escapeCSVCell)
+      .join(',');
+  });
+
+  const csvContent = `\uFEFF${headers.map(escapeCSVCell).join(',')}\r\n${rows.join('\r\n')}`;
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `qlcv-cong-viec-${toISODate(new Date())}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }

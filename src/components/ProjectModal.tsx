@@ -3,6 +3,7 @@ import { Trash2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Project } from '../types/task';
 import { PROJECT_COLORS } from '../utils/helpers';
+import { canDeleteProjects } from '../utils/permissions';
 
 interface ProjectModalProps {
   project?: Project | null;
@@ -10,7 +11,7 @@ interface ProjectModalProps {
 }
 
 export function ProjectModal({ project, onClose }: ProjectModalProps) {
-  const { addProject, updateProject, deleteProject, projects } = useApp();
+  const { addProject, updateProject, deleteProject, projects, currentUser } = useApp();
   const isEditing = Boolean(project);
 
   const [name, setName] = useState(project?.name ?? '');
@@ -122,7 +123,7 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            {isEditing ? (
+            {isEditing && canDeleteProjects(currentUser) ? (
               <button
                 type="button"
                 onClick={handleDelete}

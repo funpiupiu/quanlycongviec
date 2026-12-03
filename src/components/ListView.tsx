@@ -3,19 +3,30 @@ import {
   ArrowUpDown,
   CheckCircle2,
   Circle,
+  FileSpreadsheet,
   Pencil,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { Task, TaskStatus } from '../types/task';
+import type { Task, TaskPriority, TaskStatus } from '../types/task';
 import {
+  exportTasksToCSV,
   formatDateVN,
+  formatDuration,
   isOverdue,
   PRIORITY_META,
+  PRIORITY_ORDER,
   STATUS_META,
   STATUS_ORDER,
 } from '../utils/helpers';
-import { canDeleteTask, canMoveTask } from '../utils/permissions';
+import {
+  canAssignAnyMember,
+  canDeleteTask,
+  canEditTask,
+  canExportData,
+  canMoveTask,
+} from '../utils/permissions';
 
 interface ListViewProps {
   onSelectTask: (task: Task) => void;
@@ -24,10 +35,21 @@ interface ListViewProps {
 type SortKey = 'title' | 'priority' | 'dueDate' | 'status';
 
 export function ListView({ onSelectTask }: ListViewProps) {
-  const { filteredTasks, projects, members, currentUser, moveTaskStatus, deleteTask } =
-    useApp();
+  const {
+    filteredTasks,
+    projects,
+    members,
+    currentUser,
+    moveTaskStatus,
+    deleteTask,
+    bulkUpdateTasks,
+    bulkDeleteTasks,
+    notify,
+  } = useApp();
+
   const [sortKey, setSortKey] = useState<SortKey>('dueDate');
   const [sortAsc, setSortAsc] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -58,14 +80,77 @@ export function ListView({ onSelectTask }: ListViewProps) {
     return copy;
   }, [filteredTasks, sortKey, sortAsc]);
 
+  const editableVisibleIds = useMemo(
+    () => sortedTasks.filter((t) => canEditTask(currentUser, t)).map((t) => t.id),
+    [sortedTasks, currentUser]
+  );
+
+  const visibleSelectedIds = useMemo(() => {
+    const visibleSet = new Set(editableVisibleIds);
+    return selectedIds.filter((id) => visibleSet.has(id));
+  }, [selectedIds, editableVisibleIds]);
+
+  const allSelected =
+    editableVisibleIds.length > 0 &&
+    visibleSelectedIds.length === editableVisibleIds.length;
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(editableVisibleIds);
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleExportCSV = () => {
+    exportTasksToCSV(sortedTasks, projects, members);
+    notify(`Đã xuất ${sortedTasks.length} công việc ra Excel (CSV)`);
+  };
+
   return (
-    <div className="p-4 lg:p-6">
+    <div className="space-y-4 p-4 pb-24 lg:p-6 lg:pb-24">
+      {/* Top Action Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          {visibleSelectedIds.length > 0
+            ? `Đã chọn ${visibleSelectedIds.length} công việc`
+            : 'Nhấn vào từng dòng để xem chi tiết hoặc chọn nhiều dòng để thao tác hàng loạt'}
+        </div>
+        {canExportData(currentUser) && (
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            Xuất Excel (CSV)
+          </button>
+        )}
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
-                <th className="w-10 px-4 py-3" />
+                <th className="w-10 px-3 py-3 text-center">
+                  {editableVisibleIds.length > 0 && (
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={toggleSelectAll}
+                      aria-label="Chọn tất cả"
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                  )}
+                </th>
+                <th className="w-9 px-2 py-3" />
                 <th className="px-4 py-3">
                   <button
                     type="button"
@@ -114,7 +199,7 @@ export function ListView({ onSelectTask }: ListViewProps) {
               {sortedTasks.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-4 py-12 text-center text-sm text-slate-400"
                   >
                     Không tìm thấy công việc nào phù hợp với bộ lọc hiện tại.
@@ -128,17 +213,36 @@ export function ListView({ onSelectTask }: ListViewProps) {
                   const overdue = isOverdue(task.dueDate, task.status);
                   const isDone = task.status === 'done';
                   const doneSubs = task.subtasks.filter((s) => s.completed).length;
+                  const allowEdit = canEditTask(currentUser, task);
                   const allowMove = canMoveTask(currentUser, task);
                   const allowDelete = canDeleteTask(currentUser, task);
+                  const isChecked = visibleSelectedIds.includes(task.id);
 
                   return (
                     <tr
                       key={task.id}
                       onClick={() => onSelectTask(task)}
-                      className="cursor-pointer transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                      className={`cursor-pointer transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40 ${
+                        isChecked ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''
+                      }`}
                     >
                       <td
-                        className="px-4 py-3"
+                        className="px-3 py-3 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {allowEdit && (
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectOne(task.id)}
+                            aria-label={`Chọn ${task.title}`}
+                            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                          />
+                        )}
+                      </td>
+
+                      <td
+                        className="px-2 py-3"
                         onClick={(e) => {
                           e.stopPropagation();
                           if (allowMove) {
@@ -185,6 +289,9 @@ export function ListView({ onSelectTask }: ListViewProps) {
                             <span>
                               • Việc con: {doneSubs}/{task.subtasks.length}
                             </span>
+                          )}
+                          {(task.loggedMinutes ?? 0) > 0 && (
+                            <span>• Đã làm: {formatDuration(task.loggedMinutes ?? 0)}</span>
                           )}
                         </div>
                       </td>
@@ -284,6 +391,105 @@ export function ListView({ onSelectTask }: ListViewProps) {
           </table>
         </div>
       </div>
+
+      {/* Floating Bulk Action Bar */}
+      {visibleSelectedIds.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+          <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+            {visibleSelectedIds.length} đã chọn
+          </span>
+
+          <select
+            value=""
+            onChange={(e) => {
+              if (e.target.value) {
+                bulkUpdateTasks(visibleSelectedIds, {
+                  status: e.target.value as TaskStatus,
+                });
+                setSelectedIds([]);
+              }
+            }}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="">Đổi trạng thái...</option>
+            {STATUS_ORDER.map((s) => (
+              <option key={s} value={s}>
+                {STATUS_META[s].label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value=""
+            onChange={(e) => {
+              if (e.target.value) {
+                bulkUpdateTasks(visibleSelectedIds, {
+                  priority: e.target.value as TaskPriority,
+                });
+                setSelectedIds([]);
+              }
+            }}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="">Đổi ưu tiên...</option>
+            {PRIORITY_ORDER.map((p) => (
+              <option key={p} value={p}>
+                {PRIORITY_META[p].label}
+              </option>
+            ))}
+          </select>
+
+          {canAssignAnyMember(currentUser) && (
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) {
+                  bulkUpdateTasks(visibleSelectedIds, {
+                    assigneeId: e.target.value === 'unassigned' ? null : e.target.value,
+                  });
+                  setSelectedIds([]);
+                }
+              }}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <option value="">Giao cho...</option>
+              <option value="unassigned">Chưa giao</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Xóa ${visibleSelectedIds.length} công việc đã chọn?`
+                )
+              ) {
+                bulkDeleteTasks(visibleSelectedIds);
+                setSelectedIds([]);
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Xóa
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedIds([])}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            title="Bỏ chọn"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

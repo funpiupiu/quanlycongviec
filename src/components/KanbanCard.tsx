@@ -1,10 +1,11 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Calendar, CheckSquare, Lock, MessageSquare } from 'lucide-react';
+import { Calendar, CheckSquare, Lock, MessageSquare, Timer } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Task, TaskStatus } from '../types/task';
 import {
   formatDateVN,
+  formatDuration,
   isDueSoon,
   isOverdue,
   PRIORITY_META,
@@ -20,9 +21,11 @@ interface KanbanCardProps {
 }
 
 export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProps) {
-  const { projects, members, currentUser, moveTaskStatus } = useApp();
+  const { projects, members, currentUser, activeTimer, moveTaskStatus } = useApp();
   const canMove = canMoveTask(currentUser, task);
   const canEdit = canEditTask(currentUser, task);
+  const isTimerRunning = activeTimer?.taskId === task.id;
+  const loggedMins = task.loggedMinutes ?? 0;
 
   const {
     attributes,
@@ -152,6 +155,19 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
             <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-400">
               <MessageSquare className="h-3 w-3" />
               {task.comments.length}
+            </span>
+          )}
+          {(loggedMins > 0 || isTimerRunning) && (
+            <span
+              className={`inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-semibold ${
+                isTimerRunning
+                  ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
+                  : 'text-slate-400'
+              }`}
+              title="Thời gian đã ghi nhận"
+            >
+              <Timer className={`h-3 w-3 ${isTimerRunning ? 'animate-pulse' : ''}`} />
+              {isTimerRunning ? 'Đang chạy' : formatDuration(loggedMins)}
             </span>
           )}
         </div>

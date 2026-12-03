@@ -20,6 +20,10 @@
 - **Quản lý đa dự án & Thành viên**: Tạo/sửa/xóa dự án với màu nhận diện riêng, lọc theo từng dự án hoặc xem tất cả.
 - **Chi tiết công việc phong phú**: Subtasks có thanh tiến độ, bình luận, gắn nhiều nhãn (tags), ước tính giờ làm, hạn chót.
 - **Tìm kiếm & Bộ lọc thông minh**: Tìm kiếm tức thì (`Ctrl+K`), lọc theo độ ưu tiên, trạng thái, thành viên, nhãn và công việc quá hạn.
+- **Bảng lệnh nhanh (`Ctrl+K`) & Trung tâm thông báo**: Tìm kiếm tức thì công việc, dự án, thành viên hoặc chạy lệnh nhanh; chuông thông báo nhắc việc quá hạn, sắp đến hạn và hoạt động nhóm.
+- **Bấm giờ làm việc (Time Tracker) & Nhân bản công việc**: Bấm giờ trực tiếp theo từng công việc, tự động cộng thời gian làm thực tế và nhân bản nhanh công việc mẫu.
+- **Thao tác hàng loạt & Xuất báo cáo Excel (CSV)**: Chọn nhiều dòng trong Danh sách để đổi trạng thái/ưu tiên/người thực hiện/xóa hàng loạt và xuất file `.csv` chuẩn UTF-8 mở mượt trong Excel.
+- **Hồ sơ cá nhân & Đổi mật khẩu**: Mỗi thành viên tự cập nhật tên, chức vụ, màu avatar và đổi mật khẩu bảo mật.
 - **Lưu trữ & Sao lưu**: Tự động lưu vào `localStorage`, hỗ trợ **Xuất / Nhập file JSON** và khôi phục dữ liệu mẫu.
 - **Giao diện Sáng / Tối (Light & Dark Mode)** + phím tắt tiện lợi (`Ctrl+K` tìm kiếm, `N` tạo việc mới, `Esc` đóng hộp thoại).
 

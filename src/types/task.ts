@@ -31,6 +31,7 @@ export interface Task {
   startDate?: string | null; // YYYY-MM-DD
   dueDate: string | null; // YYYY-MM-DD
   estimatedHours: number | null;
+  loggedMinutes?: number;
   tags: string[];
   subtasks: Subtask[];
   comments: TaskComment[];
@@ -80,6 +81,11 @@ export interface ToastMessage {
   id: string;
   type: 'success' | 'info' | 'error';
   message: string;
+}
+
+export interface ActiveTimer {
+  taskId: string;
+  startedAt: number;
 }
 
 export interface AppData {

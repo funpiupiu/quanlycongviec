@@ -9,6 +9,7 @@ import React, {
 import { createSeedData } from '../data/seedData';
 import type {
   AccessRole,
+  ActiveTimer,
   ActivityLog,
   AppData,
   FilterState,
@@ -48,6 +49,8 @@ import {
 const DATA_STORAGE_KEY = 'qlcv_pro_data_v1';
 const THEME_STORAGE_KEY = 'qlcv_pro_theme';
 const SESSION_STORAGE_KEY = 'qlcv_pro_session_v1';
+const TIMER_STORAGE_KEY = 'qlcv_pro_timer_v1';
+const NOTIF_READ_STORAGE_KEY = 'qlcv_pro_notif_read_v1';
 
 export const DEFAULT_FILTERS: FilterState = {
   search: '',
@@ -131,6 +134,22 @@ interface AppContextValue {
   updateTask: (id: string, patch: Partial<Task>) => void;
   deleteTask: (id: string) => void;
   moveTaskStatus: (id: string, newStatus: TaskStatus) => void;
+  reorderTaskInColumn: (activeId: string, overId: string) => void;
+  duplicateTask: (taskId: string) => Task | null;
+  bulkUpdateTasks: (taskIds: string[], patch: Partial<Task>) => void;
+  bulkDeleteTasks: (taskIds: string[]) => void;
+  activeTimer: ActiveTimer | null;
+  startTimer: (taskId: string) => void;
+  stopTimer: () => void;
+  readNotificationIds: string[];
+  markNotificationsRead: (ids: string[]) => void;
+  updateOwnProfile: (patch: {
+    name: string;
+    role: string;
+    color: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }) => AuthResult;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   addComment: (taskId: string, content: string, authorId?: string) => void;
   addProject: (input: ProjectInput) => Project | null;
@@ -176,6 +195,7 @@ function migrateData(parsed: Partial<AppData>): AppData {
     ...t,
     startDate: t.startDate ?? null,
     createdById: t.createdById ?? 'mem_1',
+    loggedMinutes: t.loggedMinutes ?? 0,
   }));
 
   return {
@@ -224,9 +244,38 @@ function loadInitialTheme(): 'light' | 'dark' {
   return 'light';
 }
 
+function loadInitialTimer(): ActiveTimer | null {
+  try {
+    const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveTimer>;
+    if (parsed.taskId && typeof parsed.startedAt === 'number') {
+      return { taskId: parsed.taskId, startedAt: parsed.startedAt };
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+function loadReadNotifications(): string[] {
+  try {
+    const raw = localStorage.getItem(NOTIF_READ_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(loadInitialData);
   const [currentUserId, setCurrentUserId] = useState<string | null>(loadInitialSession);
+  const [activeTimer, setActiveTimer] = useState<ActiveTimer | null>(loadInitialTimer);
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>(
+    loadReadNotifications
+  );
   const [theme, setTheme] = useState<'light' | 'dark'>(loadInitialTheme);
   const [activeView, setActiveView] = useState<ViewMode>('kanban');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
@@ -257,6 +306,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Ignore
     }
   }, [currentUserId]);
+
+  useEffect(() => {
+    try {
+      if (activeTimer) {
+        localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(activeTimer));
+      } else {
+        localStorage.removeItem(TIMER_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore
+    }
+  }, [activeTimer]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NOTIF_READ_STORAGE_KEY, JSON.stringify(readNotificationIds));
+    } catch {
+      // Ignore
+    }
+  }, [readNotificationIds]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -407,6 +476,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    setActiveTimer(null);
     setCurrentUserId(null);
     setFilters(DEFAULT_FILTERS);
     setSelectedProjectId(null);
@@ -539,6 +609,240 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(`Đã chuyển sang "${STATUS_META[newStatus].label}"`);
     },
     [currentUser, data.tasks, deny, notify]
+  );
+
+  const reorderTaskInColumn = useCallback(
+    (activeId: string, overId: string) => {
+      if (activeId === overId) return;
+      const activeTask = data.tasks.find((t) => t.id === activeId);
+      const overTask = data.tasks.find((t) => t.id === overId);
+      if (!activeTask || !overTask || activeTask.status !== overTask.status) return;
+      if (!canMoveTask(currentUser, activeTask)) {
+        deny();
+        return;
+      }
+
+      setData((prev) => {
+        const colTasks = prev.tasks
+          .filter((t) => t.status === activeTask.status)
+          .sort((a, b) => a.order - b.order);
+        const oldIdx = colTasks.findIndex((t) => t.id === activeId);
+        const newIdx = colTasks.findIndex((t) => t.id === overId);
+        if (oldIdx === -1 || newIdx === -1) return prev;
+
+        const reordered = [...colTasks];
+        const [moved] = reordered.splice(oldIdx, 1);
+        reordered.splice(newIdx, 0, moved);
+        const orderMap = new Map<string, number>();
+        reordered.forEach((t, idx) => orderMap.set(t.id, idx));
+
+        return {
+          ...prev,
+          tasks: prev.tasks.map((t) =>
+            orderMap.has(t.id) ? { ...t, order: orderMap.get(t.id)! } : t
+          ),
+        };
+      });
+    },
+    [currentUser, data.tasks, deny]
+  );
+
+  const duplicateTask = useCallback(
+    (taskId: string): Task | null => {
+      if (!canCreateTask(currentUser)) {
+        deny();
+        return null;
+      }
+      const source = data.tasks.find((t) => t.id === taskId);
+      if (!source) return null;
+      const actorId = currentUser?.id ?? 'mem_1';
+      const nowIso = new Date().toISOString();
+      const cloned: Task = {
+        ...source,
+        id: generateId('task'),
+        title: `${source.title} (Bản sao)`,
+        createdById: actorId,
+        assigneeId: canAssignAnyMember(currentUser) ? source.assigneeId : actorId,
+        loggedMinutes: 0,
+        comments: [],
+        subtasks: source.subtasks.map((s) => ({
+          ...s,
+          id: generateId('sub'),
+          completed: false,
+        })),
+        order: data.tasks.filter((t) => t.status === source.status).length,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setData((prev) => ({
+        ...prev,
+        tasks: [cloned, ...prev.tasks],
+        activities: recordActivity(prev.activities, 'đã nhân bản công việc', cloned.title, actorId),
+      }));
+      notify(`Đã nhân bản "${source.title}"`);
+      return cloned;
+    },
+    [currentUser, data.tasks, deny, notify]
+  );
+
+  const bulkUpdateTasks = useCallback(
+    (taskIds: string[], patch: Partial<Task>) => {
+      const idSet = new Set(taskIds);
+      const editableIds = new Set(
+        data.tasks
+          .filter((t) => idSet.has(t.id) && canEditTask(currentUser, t))
+          .map((t) => t.id)
+      );
+      if (editableIds.size === 0) {
+        deny();
+        return;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
+      const nowIso = new Date().toISOString();
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          editableIds.has(t.id) ? { ...t, ...patch, updatedAt: nowIso } : t
+        ),
+        activities: recordActivity(
+          prev.activities,
+          `đã cập nhật hàng loạt ${editableIds.size} công việc`,
+          Object.keys(patch).join(', '),
+          actorId
+        ),
+      }));
+      notify(`Đã cập nhật ${editableIds.size} công việc`);
+    },
+    [currentUser, data.tasks, deny, notify]
+  );
+
+  const bulkDeleteTasks = useCallback(
+    (taskIds: string[]) => {
+      const idSet = new Set(taskIds);
+      const deletableIds = new Set(
+        data.tasks
+          .filter((t) => idSet.has(t.id) && canDeleteTask(currentUser, t))
+          .map((t) => t.id)
+      );
+      if (deletableIds.size === 0) {
+        deny();
+        return;
+      }
+      const actorId = currentUser?.id ?? 'mem_1';
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.filter((t) => !deletableIds.has(t.id)),
+        activities: recordActivity(
+          prev.activities,
+          'đã xóa hàng loạt',
+          `${deletableIds.size} công việc`,
+          actorId
+        ),
+      }));
+      notify(`Đã xóa ${deletableIds.size} công việc`, 'info');
+    },
+    [currentUser, data.tasks, deny, notify]
+  );
+
+  const stopTimer = useCallback(() => {
+    if (!activeTimer) return;
+    const elapsedSec = Math.floor((Date.now() - activeTimer.startedAt) / 1000);
+    const addedMinutes = elapsedSec >= 15 ? Math.max(1, Math.round(elapsedSec / 60)) : 0;
+    const target = data.tasks.find((t) => t.id === activeTimer.taskId);
+    setActiveTimer(null);
+
+    if (target && addedMinutes > 0 && canEditTask(currentUser, target)) {
+      const actorId = currentUser?.id ?? 'mem_1';
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === target.id
+            ? {
+                ...t,
+                loggedMinutes: (t.loggedMinutes ?? 0) + addedMinutes,
+                updatedAt: new Date().toISOString(),
+              }
+            : t
+        ),
+        activities: recordActivity(
+          prev.activities,
+          `đã ghi nhận ${addedMinutes} phút làm việc cho`,
+          target.title,
+          actorId
+        ),
+      }));
+      notify(`Đã lưu ${addedMinutes} phút vào "${target.title}"`);
+    } else {
+      notify('Đã dừng bấm giờ', 'info');
+    }
+  }, [activeTimer, currentUser, data.tasks, notify]);
+
+  const startTimer = useCallback(
+    (taskId: string) => {
+      const target = data.tasks.find((t) => t.id === taskId);
+      if (!target || !canEditTask(currentUser, target)) {
+        deny();
+        return;
+      }
+      if (activeTimer && activeTimer.taskId !== taskId) {
+        stopTimer();
+      }
+      setActiveTimer({ taskId, startedAt: Date.now() });
+      notify(`Đang bấm giờ: "${target.title}"`, 'info');
+    },
+    [activeTimer, currentUser, data.tasks, deny, notify, stopTimer]
+  );
+
+  const markNotificationsRead = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])).slice(-100));
+  }, []);
+
+  const updateOwnProfile = useCallback(
+    (patch: {
+      name: string;
+      role: string;
+      color: string;
+      currentPassword?: string;
+      newPassword?: string;
+    }): AuthResult => {
+      if (!currentUser) return { ok: false, error: 'Chưa đăng nhập.' };
+      const cleanName = patch.name.trim();
+      if (!cleanName) return { ok: false, error: 'Họ và tên không được để trống.' };
+
+      let nextPasswordHash = currentUser.passwordHash;
+      if (patch.newPassword && patch.newPassword.length > 0) {
+        if (patch.newPassword.length < 6) {
+          return { ok: false, error: 'Mật khẩu mới cần tối thiểu 6 ký tự.' };
+        }
+        if (
+          currentUser.passwordHash &&
+          hashPassword(patch.currentPassword ?? '') !== currentUser.passwordHash
+        ) {
+          return { ok: false, error: 'Mật khẩu hiện tại không đúng.' };
+        }
+        nextPasswordHash = hashPassword(patch.newPassword);
+      }
+
+      setData((prev) => ({
+        ...prev,
+        members: prev.members.map((m) =>
+          m.id === currentUser.id
+            ? {
+                ...m,
+                name: cleanName,
+                role: patch.role.trim() || m.role,
+                color: patch.color,
+                initials: getInitials(cleanName),
+                passwordHash: nextPasswordHash,
+              }
+            : m
+        ),
+      }));
+      notify('Đã cập nhật hồ sơ cá nhân');
+      return { ok: true };
+    },
+    [currentUser, notify]
   );
 
   const toggleSubtask = useCallback(
@@ -926,6 +1230,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateTask,
     deleteTask,
     moveTaskStatus,
+    reorderTaskInColumn,
+    duplicateTask,
+    bulkUpdateTasks,
+    bulkDeleteTasks,
+    activeTimer,
+    startTimer,
+    stopTimer,
+    readNotificationIds,
+    markNotificationsRead,
+    updateOwnProfile,
     toggleSubtask,
     addComment,
     addProject,
