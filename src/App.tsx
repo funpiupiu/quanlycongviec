@@ -38,7 +38,7 @@ interface MemberModalState {
 }
 
 function WorkspaceShell() {
-  const { activeView, tasks, currentUser } = useApp();
+  const { activeView, tasks, currentUser, authLoading } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [taskModal, setTaskModal] = useState<TaskModalState>({ open: false });
   const [projectModal, setProjectModal] = useState<ProjectModalState>({ open: false });
@@ -105,6 +105,15 @@ function WorkspaceShell() {
     profileModalOpen,
   ]);
 
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+        <div className="h-8 w-8 animate-spin rounded-full border-3 border-indigo-600 border-t-transparent" />
+        <p className="text-sm font-medium">QLCV Pro — Đang kết nối cơ sở dữ liệu...</p>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
       <>
@@ -130,7 +139,6 @@ function WorkspaceShell() {
           onCreateTask={() =>
             setTaskModal({ open: true, task: null, initialStatus: 'todo' })
           }
-          onCreateMember={() => setMemberModal({ open: true, member: null })}
           onEditProject={(project) => setProjectModal({ open: true, project })}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onSelectTask={(task) => setTaskModal({ open: true, task })}
@@ -174,7 +182,6 @@ function WorkspaceShell() {
           )}
           {activeView === 'members' && (
             <MembersView
-              onCreateMember={() => setMemberModal({ open: true, member: null })}
               onEditMember={(member) => setMemberModal({ open: true, member })}
               onSelectTask={(task) => setTaskModal({ open: true, task })}
             />

@@ -24,7 +24,10 @@
 - **Bấm giờ làm việc (Time Tracker) & Nhân bản công việc**: Bấm giờ trực tiếp theo từng công việc, tự động cộng thời gian làm thực tế và nhân bản nhanh công việc mẫu.
 - **Thao tác hàng loạt & Xuất báo cáo Excel (CSV)**: Chọn nhiều dòng trong Danh sách để đổi trạng thái/ưu tiên/người thực hiện/xóa hàng loạt và xuất file `.csv` chuẩn UTF-8 mở mượt trong Excel.
 - **Hồ sơ cá nhân & Đổi mật khẩu**: Mỗi thành viên tự cập nhật tên, chức vụ, màu avatar và đổi mật khẩu bảo mật.
-- **Lưu trữ & Sao lưu**: Tự động lưu vào `localStorage`, hỗ trợ **Xuất / Nhập file JSON** và khôi phục dữ liệu mẫu.
+- **Cơ sở dữ liệu & Đồng bộ thời gian thực (Supabase PostgreSQL + Auth + Realtime)**:
+  - Lưu trữ tập trung trên **Supabase PostgreSQL** với các bảng `profiles`, `projects`, `project_members`, `tasks`, `activities`.
+  - Xác thực tài khoản qua **Supabase Auth**, bảo vệ dữ liệu bằng **Row-Level Security (RLS)** ở tầng database.
+  - Tự động đồng bộ Realtime giữa mọi thành viên và thiết bị ngay khi có thành viên mới đăng ký hoặc công việc thay đổi.
 - **Giao diện Sáng / Tối (Light & Dark Mode)** + phím tắt tiện lợi (`Ctrl+K` tìm kiếm, `N` tạo việc mới, `Esc` đóng hộp thoại).
 
 ## Công nghệ sử dụng

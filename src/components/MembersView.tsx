@@ -24,13 +24,11 @@ import {
 } from '../utils/permissions';
 
 interface MembersViewProps {
-  onCreateMember: () => void;
   onEditMember: (member: Member) => void;
   onSelectTask: (task: Task) => void;
 }
 
 export function MembersView({
-  onCreateMember,
   onEditMember,
   onSelectTask,
 }: MembersViewProps) {
@@ -43,7 +41,17 @@ export function MembersView({
     updateTask,
     setFilters,
     setActiveView,
+    notify,
   } = useApp();
+
+  const handleCopyInviteLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin + window.location.pathname);
+      notify('Đã sao chép link đăng ký! Gửi cho thành viên mở và tạo tài khoản.');
+    } catch {
+      notify('Hãy chia sẻ đường dẫn trang web này để thành viên đăng ký.');
+    }
+  };
 
   const unassignedTasks = tasks.filter((t) => !t.assigneeId);
   const assignedCount = tasks.length - unassignedTasks.length;
@@ -98,11 +106,11 @@ export function MembersView({
         {canManageMembers(currentUser) && (
           <button
             type="button"
-            onClick={onCreateMember}
+            onClick={handleCopyInviteLink}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
           >
             <UserPlus className="h-4 w-4" />
-            Thêm thành viên
+            Mời thành viên (Sao chép link)
           </button>
         )}
       </div>

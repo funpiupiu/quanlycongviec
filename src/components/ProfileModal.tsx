@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, Shield, User, X } from 'lucide-react';
+import { KeyRound, Loader2, Shield, User, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ACCESS_ROLE_META, getInitials, PROJECT_COLORS } from '../utils/helpers';
 
@@ -14,14 +14,14 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
   const [name, setName] = useState(currentUser.name);
   const [role, setRole] = useState(currentUser.role);
   const [color, setColor] = useState(currentUser.color);
-  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const roleMeta = ACCESS_ROLE_META[currentUser.accessRole];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -30,19 +30,23 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
       return;
     }
 
-    const res = updateOwnProfile({
-      name,
-      role,
-      color,
-      currentPassword: currentPassword || undefined,
-      newPassword: newPassword || undefined,
-    });
+    setSaving(true);
+    try {
+      const res = await updateOwnProfile({
+        name,
+        role,
+        color,
+        newPassword: newPassword || undefined,
+      });
 
-    if (!res.ok) {
-      setError(res.error ?? 'Không thể cập nhật hồ sơ.');
-      return;
+      if (!res.ok) {
+        setError(res.error ?? 'Không thể cập nhật hồ sơ.');
+        return;
+      }
+      onClose();
+    } finally {
+      setSaving(false);
     }
-    onClose();
   };
 
   return (
@@ -142,15 +146,8 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/30">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
               <KeyRound className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Đổi mật khẩu (tùy chọn)</span>
+              <span>Đổi mật khẩu mới (tùy chọn)</span>
             </div>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Mật khẩu hiện tại"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            />
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="password"
@@ -179,8 +176,10 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Lưu hồ sơ
             </button>
           </div>

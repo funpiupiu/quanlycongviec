@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Command,
+  Database,
   Download,
   FileSpreadsheet,
   Menu,
@@ -9,7 +10,6 @@ import {
   Plus,
   RotateCcw,
   Upload,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -21,14 +21,12 @@ import {
   canEditProject,
   canExportData,
   canImportOrResetData,
-  canManageMembers,
 } from '../utils/permissions';
 import { NotificationCenter } from './NotificationCenter';
 
 interface HeaderProps {
   onOpenSidebar: () => void;
   onCreateTask: () => void;
-  onCreateMember: () => void;
   onEditProject: (project: Project) => void;
   onOpenCommandPalette: () => void;
   onSelectTask: (task: Task) => void;
@@ -46,7 +44,6 @@ const VIEW_TITLES: Record<ViewMode, string> = {
 export function Header({
   onOpenSidebar,
   onCreateTask,
-  onCreateMember,
   onEditProject,
   onOpenCommandPalette,
   onSelectTask,
@@ -57,6 +54,7 @@ export function Header({
     tasks,
     members,
     currentUser,
+    syncing,
     selectedProjectId,
     activeTimer,
     stopTimer,
@@ -163,8 +161,16 @@ export function Header({
         </div>
       </div>
 
-      {/* Right: Active Timer + Command Palette + Notifications + Create + Data Menu */}
+      {/* Right: Cloud Sync + Active Timer + Command Palette + Notifications + Create + Data Menu */}
       <div className="flex items-center gap-2">
+        <span
+          className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 xl:inline-flex dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+          title="Đang kết nối & đồng bộ thời gian thực với Supabase PostgreSQL"
+        >
+          <Database className={`h-3.5 w-3.5 ${syncing ? 'animate-pulse' : ''}`} />
+          <span>{syncing ? 'Đang đồng bộ...' : 'Cloud Sync'}</span>
+        </span>
+
         {timerTask && (
           <div className="hidden items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 md:inline-flex dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
@@ -203,17 +209,6 @@ export function Header({
         </button>
 
         <NotificationCenter onSelectTask={onSelectTask} />
-
-        {activeView === 'members' && canManageMembers(currentUser) && (
-          <button
-            type="button"
-            onClick={onCreateMember}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span className="hidden sm:inline">Thêm thành viên</span>
-          </button>
-        )}
 
         {(selectedProject
           ? canCreateTaskInProject(currentUser, selectedProject)

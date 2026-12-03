@@ -197,7 +197,7 @@ export function TaskModal({
     if (!task) return;
     const trimmed = commentText.trim();
     if (!trimmed) return;
-    addComment(task.id, trimmed, assigneeId || 'mem_1');
+    addComment(task.id, trimmed);
     setCommentText('');
   };
 

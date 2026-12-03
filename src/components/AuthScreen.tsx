@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import {
+  CheckCircle2,
   CheckSquare,
+  Database,
   Eye,
   EyeOff,
+  Loader2,
   LogIn,
   Moon,
   ShieldCheck,
@@ -18,12 +21,12 @@ import {
 } from '../utils/helpers';
 
 export function AuthScreen() {
-  const { members, login, loginAsMember, register, theme, toggleTheme } = useApp();
+  const { login, register, theme, toggleTheme } = useApp();
   const [tab, setTab] = useState<'login' | 'register'>('login');
 
   // Login state
-  const [loginEmail, setLoginEmail] = useState('minhanh@qlcv.vn');
-  const [loginPassword, setLoginPassword] = useState('123456');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPwd, setShowLoginPwd] = useState(false);
 
   // Register state
@@ -35,34 +38,54 @@ export function AuthScreen() {
   const [regConfirm, setRegConfirm] = useState('');
   const [regColor, setRegColor] = useState(PROJECT_COLORS[0]);
 
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = login(loginEmail, loginPassword);
-    if (!res.ok) {
-      setError(res.error ?? 'Đăng nhập thất bại.');
+    setSuccessMsg(null);
+    setSubmitting(true);
+    try {
+      const res = await login(loginEmail, loginPassword);
+      if (!res.ok) {
+        setError(res.error ?? 'Đăng nhập thất bại.');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccessMsg(null);
     if (regPassword !== regConfirm) {
       setError('Mật khẩu xác nhận không khớp.');
       return;
     }
-    const res = register({
-      name: regName,
-      email: regEmail,
-      password: regPassword,
-      role: regRole,
-      accessRole: regAccessRole,
-      color: regColor,
-    });
-    if (!res.ok) {
-      setError(res.error ?? 'Đăng ký thất bại.');
+    setSubmitting(true);
+    try {
+      const res = await register({
+        name: regName,
+        email: regEmail,
+        password: regPassword,
+        role: regRole,
+        accessRole: regAccessRole,
+        color: regColor,
+      });
+      if (!res.ok) {
+        setError(res.error ?? 'Đăng ký thất bại.');
+      } else if (res.needsEmailConfirm) {
+        setSuccessMsg(
+          'Đăng ký thành công! Vui lòng kiểm tra hộp thư email để xác nhận tài khoản trước khi đăng nhập.'
+        );
+        setTab('login');
+        setLoginEmail(regEmail);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -97,7 +120,7 @@ export function AuthScreen() {
             QLCV Pro
           </h1>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Quản lý công việc & Phân quyền theo thành viên
+            Quản lý công việc • Đồng bộ Supabase Cloud
           </p>
         </div>
       </div>
@@ -127,6 +150,7 @@ export function AuthScreen() {
               onClick={() => {
                 setTab('register');
                 setError(null);
+                setSuccessMsg(null);
               }}
               className={`inline-flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition-colors ${
                 tab === 'register'
@@ -145,6 +169,13 @@ export function AuthScreen() {
             </div>
           )}
 
+          {successMsg && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
           {tab === 'login' ? (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
@@ -156,7 +187,7 @@ export function AuthScreen() {
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="ten@qlcv.vn"
+                  placeholder="ten@congty.vn"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -191,8 +222,10 @@ export function AuthScreen() {
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
+                disabled={submitting}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60"
               >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 Đăng nhập vào hệ thống
               </button>
             </form>
@@ -319,69 +352,60 @@ export function AuthScreen() {
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700"
+                disabled={submitting}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60"
               >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 Tạo tài khoản & Đăng nhập
               </button>
             </form>
           )}
         </div>
 
-        {/* Right: Quick Demo Accounts */}
+        {/* Right: Cloud Sync & RBAC Info */}
         <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
-          <div>
-            <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <ShieldCheck className="h-4 w-4 text-indigo-500" />
-              <span>Đăng nhập nhanh (Theo phân quyền)</span>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+              <Database className="h-4 w-4 text-emerald-500" />
+              <span>Đồng bộ Cloud (Supabase PostgreSQL)</span>
             </div>
-            <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-              Chọn nhanh một thành viên bên dưới để trải nghiệm từng cấp độ quyền (mật khẩu mặc định:{' '}
-              <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                123456
-              </code>
-              ).
-            </p>
 
-            <div className="space-y-2.5">
-              {members.slice(0, 6).map((m) => {
-                const roleMeta = ACCESS_ROLE_META[m.accessRole];
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => loginAsMember(m.id)}
-                    className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-800 dark:bg-slate-800/40 dark:hover:border-indigo-700"
+            <div className="space-y-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <p>
+                • Mọi thành viên đăng ký từ bất kỳ máy tính hay điện thoại nào đều tự động
+                lưu vào cơ sở dữ liệu chung và hiển thị ngay theo thời gian thực.
+              </p>
+              <p>
+                • Tài khoản đăng ký đầu tiên của hệ thống tự động nhận quyền{' '}
+                <strong className="text-indigo-600 dark:text-indigo-400">
+                  Quản trị viên (Admin)
+                </strong>
+                .
+              </p>
+            </div>
+
+            <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                <ShieldCheck className="h-3.5 w-3.5 text-indigo-500" />
+                <span>4 cấp độ phân quyền</span>
+              </div>
+              {ACCESS_ROLE_ORDER.map((r) => (
+                <div key={r} className="flex items-start gap-2 text-[11px]">
+                  <span
+                    className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${ACCESS_ROLE_META[r].badgeClass}`}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                        style={{ backgroundColor: m.color }}
-                      >
-                        {m.initials}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                          {m.name}
-                        </div>
-                        <div className="truncate text-[11px] text-slate-400">
-                          {m.email ?? m.role}
-                        </div>
-                      </div>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${roleMeta.badgeClass}`}
-                    >
-                      {roleMeta.label}
-                    </span>
-                  </button>
-                );
-              })}
+                    {ACCESS_ROLE_META[r].shortLabel}
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {ACCESS_ROLE_META[r].description}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
-            Dữ liệu tài khoản và công việc được lưu cục bộ trên trình duyệt (
-            <code>localStorage</code>).
+          <div className="mt-4 rounded-xl bg-emerald-50/70 p-3 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
+            Bảo mật bằng Supabase Auth & Row-Level Security (RLS) trên PostgreSQL.
           </div>
         </div>
       </div>
