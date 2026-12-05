@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Coffee,
   Flame,
+  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -71,6 +72,8 @@ export function PomodoroModal() {
     settings,
     stats,
     closeModal,
+    openZenMode,
+    toggleBrowserNotify,
     toggleRun,
     reset,
     skipPhase,
@@ -141,6 +144,15 @@ export function PomodoroModal() {
           </div>
 
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => openZenMode()}
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800"
+              title="Mở chế độ Tập trung Toàn màn hình (Zen Mode)"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
+
             <button
               type="button"
               onClick={() => updateSettings({ soundEnabled: !settings.soundEnabled })}
@@ -477,6 +489,16 @@ export function PomodoroModal() {
                     className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                   />
                   <span>Tự động chuyển phiên</span>
+                </label>
+
+                <label className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={settings.browserNotifyEnabled}
+                    onChange={() => void toggleBrowserNotify()}
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>Thông báo trình duyệt (Desktop)</span>
                 </label>
               </div>
             </div>

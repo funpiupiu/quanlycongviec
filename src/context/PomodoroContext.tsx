@@ -19,6 +19,7 @@ export interface PomodoroSettings {
   cyclesBeforeLongBreak: number;
   soundEnabled: boolean;
   autoStartNext: boolean;
+  browserNotifyEnabled: boolean;
 }
 
 export interface PomodoroDailyStats {
@@ -38,6 +39,7 @@ const DEFAULT_SETTINGS: PomodoroSettings = {
   cyclesBeforeLongBreak: 4,
   soundEnabled: true,
   autoStartNext: false,
+  browserNotifyEnabled: false,
 };
 
 const PHASE_LABELS: Record<PomodoroPhase, string> = {
@@ -63,6 +65,7 @@ function loadSettings(): PomodoroSettings {
       cyclesBeforeLongBreak: clampInt(parsed.cyclesBeforeLongBreak ?? 4, 2, 8, 4),
       soundEnabled: parsed.soundEnabled ?? true,
       autoStartNext: parsed.autoStartNext ?? false,
+      browserNotifyEnabled: parsed.browserNotifyEnabled ?? false,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -140,6 +143,20 @@ function playChime(phase: PomodoroPhase): void {
   }
 }
 
+function sendBrowserNotification(title: string, body: string): void {
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
+      new Notification(title, { body });
+    }
+  } catch {
+    // Ignore notification errors in restricted contexts
+  }
+}
+
 interface PomodoroContextValue {
   phase: PomodoroPhase;
   isRunning: boolean;
@@ -148,10 +165,14 @@ interface PomodoroContextValue {
   completedInCycle: number;
   linkedTaskId: string | null;
   isOpen: boolean;
+  isZenMode: boolean;
   settings: PomodoroSettings;
   stats: PomodoroDailyStats;
   openModal: (taskId?: string) => void;
   closeModal: () => void;
+  openZenMode: (taskId?: string) => void;
+  closeZenMode: () => void;
+  toggleBrowserNotify: () => Promise<void>;
   start: () => void;
   pause: () => void;
   toggleRun: () => void;
@@ -179,6 +200,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
   const [completedInCycle, setCompletedInCycle] = useState(0);
   const [linkedTaskId, setLinkedTaskId] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isZenMode, setIsZenMode] = useState(false);
 
   const endTimeRef = useRef<number | null>(null);
   const completingRef = useRef(false);
@@ -207,6 +229,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       endTimeRef.current = null;
       setIsRunning(false);
       setIsOpen(false);
+      setIsZenMode(false);
       document.title = DEFAULT_DOC_TITLE;
     }
   }, [currentUser]);
@@ -261,6 +284,12 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
             'success'
           );
         }
+        if (settings.browserNotifyEnabled) {
+          sendBrowserNotification(
+            '🍅 Hoàn thành phiên tập trung!',
+            `Bạn vừa tập trung ${settings.focusMin} phút. Hãy nghỉ ngơi một chút.`
+          );
+        }
 
         const nextDur = getPhaseDurationSec(nextPhase, settings);
         setPhase(nextPhase);
@@ -271,6 +300,12 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         notify('Hết giờ nghỉ! Sẵn sàng cho phiên tập trung tiếp theo.', 'info');
+        if (settings.browserNotifyEnabled) {
+          sendBrowserNotification(
+            '☕ Hết giờ nghỉ!',
+            'Sẵn sàng quay lại phiên tập trung tiếp theo trên QLCV Pro.'
+          );
+        }
         const nextDur = getPhaseDurationSec('focus', settings);
         setPhase('focus');
         setRemainingSec(nextDur);
@@ -391,6 +426,50 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     setIsOpen(false);
   }, []);
 
+  const openZenMode = useCallback(
+    (taskId?: string) => {
+      if (taskId) {
+        setLinkedTaskId(taskId);
+        if (!isRunning) {
+          setPhase('focus');
+          setRemainingSec(getPhaseDurationSec('focus', settings));
+        }
+      }
+      setIsOpen(false);
+      setIsZenMode(true);
+    },
+    [isRunning, settings]
+  );
+
+  const closeZenMode = useCallback(() => {
+    setIsZenMode(false);
+  }, []);
+
+  const toggleBrowserNotify = useCallback(async () => {
+    if (settings.browserNotifyEnabled) {
+      setSettings((prev) => ({ ...prev, browserNotifyEnabled: false }));
+      notify('Đã tắt thông báo trình duyệt', 'info');
+      return;
+    }
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      notify('Trình duyệt hiện tại không hỗ trợ Notification.', 'error');
+      return;
+    }
+    let perm = Notification.permission;
+    if (perm === 'default') {
+      perm = await Notification.requestPermission();
+    }
+    if (perm !== 'granted') {
+      notify(
+        'Bạn chưa cấp quyền thông báo cho trang web trong cài đặt trình duyệt.',
+        'error'
+      );
+      return;
+    }
+    setSettings((prev) => ({ ...prev, browserNotifyEnabled: true }));
+    notify('Đã bật thông báo trình duyệt khi hết phiên Pomodoro');
+  }, [notify, settings.browserNotifyEnabled]);
+
   const updateSettings = useCallback(
     (patch: Partial<PomodoroSettings>) => {
       setSettings((prev) => {
@@ -416,6 +495,8 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
           ),
           soundEnabled: patch.soundEnabled ?? prev.soundEnabled,
           autoStartNext: patch.autoStartNext ?? prev.autoStartNext,
+          browserNotifyEnabled:
+            patch.browserNotifyEnabled ?? prev.browserNotifyEnabled,
         };
         if (!isRunning) {
           setRemainingSec(getPhaseDurationSec(phase, next));
@@ -486,10 +567,14 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     completedInCycle,
     linkedTaskId,
     isOpen,
+    isZenMode,
     settings,
     stats,
     openModal,
     closeModal,
+    openZenMode,
+    closeZenMode,
+    toggleBrowserNotify,
     start,
     pause,
     toggleRun,

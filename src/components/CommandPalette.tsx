@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   ListTodo,
   LogOut,
+  Maximize2,
   Moon,
   Plus,
   Search,
@@ -70,7 +71,7 @@ export function CommandPalette({
     logout,
     notify,
   } = useApp();
-  const { openModal: openPomodoro } = usePomodoro();
+  const { openModal: openPomodoro, openZenMode } = usePomodoro();
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -146,6 +147,17 @@ export function CommandPalette({
         onRun: () => {
           onClose();
           openPomodoro();
+        },
+      },
+      {
+        id: 'act_zen_mode',
+        group: 'Hành động nhanh',
+        label: 'Chế độ Tập trung Toàn màn hình (Zen Mode)',
+        subtitle: 'Ẩn thanh bên • Chỉ giữ 1 việc & đồng hồ Pomodoro',
+        icon: <Maximize2 className="h-4 w-4 text-indigo-500" />,
+        onRun: () => {
+          onClose();
+          openZenMode();
         },
       },
       {
@@ -410,6 +422,7 @@ export function CommandPalette({
     onOpenDailyReview,
     onOpenAI,
     openPomodoro,
+    openZenMode,
   ]);
 
   useEffect(() => {

@@ -67,6 +67,7 @@ import {
 const THEME_STORAGE_KEY = 'qlcv_pro_theme';
 const TIMER_STORAGE_KEY = 'qlcv_pro_timer_v1';
 const NOTIF_READ_STORAGE_KEY = 'qlcv_pro_notif_read_v1';
+const TASK_DEPS_STORAGE_KEY = 'qlcv_pro_task_dependencies_v1';
 
 export const DEFAULT_FILTERS: FilterState = {
   search: '',
@@ -170,6 +171,9 @@ interface AppContextValue {
   togglePinToday: (taskId: string) => Promise<void>;
   readNotificationIds: string[];
   markNotificationsRead: (ids: string[]) => void;
+  taskDependencies: Record<string, string[]>;
+  setTaskDependencies: (taskId: string, blockerIds: string[]) => void;
+  getUnresolvedBlockers: (taskId: string) => Task[];
   updateOwnProfile: (patch: {
     name: string;
     role: string;
@@ -248,6 +252,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [taskDependencies, setTaskDependenciesState] = useState<Record<string, string[]>>(
+    () => {
+      try {
+        const raw = localStorage.getItem(TASK_DEPS_STORAGE_KEY);
+        return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+      } catch {
+        return {};
+      }
+    }
+  );
 
   const seededRef = useRef(false);
 
@@ -275,6 +289,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Ignore
     }
   }, [readNotificationIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TASK_DEPS_STORAGE_KEY, JSON.stringify(taskDependencies));
+    } catch {
+      // Ignore
+    }
+  }, [taskDependencies]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -856,6 +878,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, data.projects, data.tasks, deny, logActivity, notify]
   );
 
+  const setTaskDependencies = useCallback((taskId: string, blockerIds: string[]) => {
+    const clean = Array.from(new Set(blockerIds.filter((bid) => bid && bid !== taskId)));
+    setTaskDependenciesState((prev) => {
+      if (clean.length === 0) {
+        const copy = { ...prev };
+        delete copy[taskId];
+        return copy;
+      }
+      return { ...prev, [taskId]: clean };
+    });
+  }, []);
+
+  const getUnresolvedBlockers = useCallback(
+    (taskId: string): Task[] => {
+      const ids = taskDependencies[taskId] ?? [];
+      if (ids.length === 0) return [];
+      const map = new Map(data.tasks.map((t) => [t.id, t]));
+      return ids
+        .map((id) => map.get(id))
+        .filter((t): t is Task => Boolean(t && t.status !== 'done'));
+    },
+    [data.tasks, taskDependencies]
+  );
+
   const moveTaskStatus = useCallback(
     async (id: string, newStatus: TaskStatus) => {
       const target = data.tasks.find((t) => t.id === id);
@@ -864,6 +910,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!canMoveTask(currentUser, target, project)) {
         deny();
         return;
+      }
+
+      if (newStatus === 'in_progress' || newStatus === 'done') {
+        const unresolved = getUnresolvedBlockers(id);
+        if (unresolved.length > 0) {
+          notify(
+            `Lưu ý: "${target.title}" vẫn còn ${unresolved.length} việc tiền đề chưa xong.`,
+            'info'
+          );
+        }
       }
 
       const nowIso = new Date().toISOString();
@@ -903,6 +959,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       fetchAllData,
       logActivity,
       notify,
+      getUnresolvedBlockers,
       spawnNextRecurringTask,
     ]
   );
@@ -1838,6 +1895,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     togglePinToday,
     readNotificationIds,
     markNotificationsRead,
+    taskDependencies,
+    setTaskDependencies,
+    getUnresolvedBlockers,
     updateOwnProfile,
     toggleSubtask,
     addComment,

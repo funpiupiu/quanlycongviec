@@ -21,6 +21,7 @@ import { Sidebar } from './components/Sidebar';
 import { TaskModal } from './components/TaskModal';
 import { TimelineView } from './components/TimelineView';
 import { ToastContainer } from './components/ToastContainer';
+import { ZenFocusModal } from './components/ZenFocusModal';
 import { AppProvider, useApp } from './context/AppContext';
 import { PomodoroProvider, usePomodoro } from './context/PomodoroContext';
 import type { Member, Project, Task, TaskPriority, TaskStatus } from './types/task';
@@ -47,7 +48,12 @@ interface MemberModalState {
 
 function WorkspaceShell() {
   const { activeView, tasks, currentUser, authLoading } = useApp();
-  const { isOpen: pomodoroOpen, closeModal: closePomodoro } = usePomodoro();
+  const {
+    isOpen: pomodoroOpen,
+    closeModal: closePomodoro,
+    isZenMode,
+    closeZenMode,
+  } = usePomodoro();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [taskModal, setTaskModal] = useState<TaskModalState>({ open: false });
   const [projectModal, setProjectModal] = useState<ProjectModalState>({ open: false });
@@ -87,6 +93,7 @@ function WorkspaceShell() {
         setDailyReviewOpen(false);
         setAiModalOpen(false);
         closePomodoro();
+        closeZenMode();
         setTaskModal({ open: false });
         setProjectModal({ open: false });
         setMemberModal({ open: false });
@@ -107,7 +114,8 @@ function WorkspaceShell() {
         !reportModalOpen &&
         !dailyReviewOpen &&
         !aiModalOpen &&
-        !pomodoroOpen
+        !pomodoroOpen &&
+        !isZenMode
       ) {
         e.preventDefault();
         setTaskModal({ open: true, task: null, initialStatus: 'todo' });
@@ -127,7 +135,9 @@ function WorkspaceShell() {
     dailyReviewOpen,
     aiModalOpen,
     pomodoroOpen,
+    isZenMode,
     closePomodoro,
+    closeZenMode,
   ]);
 
   if (authLoading) {
@@ -299,6 +309,7 @@ function WorkspaceShell() {
       )}
 
       <PomodoroModal />
+      <ZenFocusModal />
       <ToastContainer />
     </div>
   );

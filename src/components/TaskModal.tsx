@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BookmarkPlus,
   CheckSquare,
   Copy,
+  Link2,
   Loader2,
   Lock,
   MessageSquare,
@@ -61,6 +63,27 @@ interface TaskModalProps {
   onClose: () => void;
 }
 
+interface CustomTaskTemplate {
+  id: string;
+  label: string;
+  priority: TaskPriority;
+  estimatedHours: number | null;
+  recurrence: TaskRecurrence;
+  tags: string[];
+  subtasks: string[];
+}
+
+const CUSTOM_TEMPLATES_KEY = 'qlcv_pro_custom_templates_v1';
+
+function loadCustomTemplates(): CustomTaskTemplate[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TEMPLATES_KEY);
+    return raw ? (JSON.parse(raw) as CustomTaskTemplate[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 const TASK_TEMPLATES: Array<{
   label: string;
   priority: TaskPriority;
@@ -102,6 +125,7 @@ export function TaskModal({
 }: TaskModalProps) {
   const {
     projects,
+    tasks,
     members,
     currentUser,
     selectedProjectId,
@@ -113,6 +137,8 @@ export function TaskModal({
     deleteTask,
     duplicateTask,
     addComment,
+    taskDependencies,
+    setTaskDependencies,
     notify,
   } = useApp();
 
@@ -165,6 +191,10 @@ export function TaskModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [aiBreakingDown, setAiBreakingDown] = useState(false);
+  const [customTemplates, setCustomTemplates] =
+    useState<CustomTaskTemplate[]>(loadCustomTemplates);
+
+  const currentBlockers = task ? taskDependencies[task.id] ?? [] : [];
 
   const isTimerRunning = Boolean(task && activeTimer?.taskId === task.id);
 
@@ -288,6 +318,43 @@ export function TaskModal({
     setCommentText('');
   };
 
+  const handleSaveAsTemplate = () => {
+    const cleanLabel = title.trim();
+    if (!cleanLabel) {
+      notify('Vui lòng nhập tiêu đề công việc trước khi lưu mẫu', 'info');
+      return;
+    }
+    const parsedHrs = estimatedHours.trim() === '' ? null : Number(estimatedHours);
+    const nextTpl: CustomTaskTemplate = {
+      id: generateId('tpl'),
+      label: cleanLabel,
+      priority,
+      estimatedHours:
+        parsedHrs !== null && !Number.isNaN(parsedHrs) ? parsedHrs : null,
+      recurrence,
+      tags,
+      subtasks: subtasks.map((s) => s.title),
+    };
+    const nextList = [nextTpl, ...customTemplates.filter((t) => t.label !== cleanLabel)].slice(0, 12);
+    setCustomTemplates(nextList);
+    try {
+      localStorage.setItem(CUSTOM_TEMPLATES_KEY, JSON.stringify(nextList));
+    } catch {
+      // Ignore storage errors
+    }
+    notify(`Đã lưu "${cleanLabel}" thành mẫu công việc`);
+  };
+
+  const handleDeleteCustomTemplate = (tplId: string) => {
+    const nextList = customTemplates.filter((t) => t.id !== tplId);
+    setCustomTemplates(nextList);
+    try {
+      localStorage.setItem(CUSTOM_TEMPLATES_KEY, JSON.stringify(nextList));
+    } catch {
+      // Ignore
+    }
+  };
+
   const handleDelete = () => {
     if (!task) return;
     deleteTask(task.id);
@@ -310,6 +377,17 @@ export function TaskModal({
             </h2>
           </div>
           <div className="flex items-center gap-1.5">
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={handleSaveAsTemplate}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Lưu cấu hình & checklist hiện tại thành mẫu dùng lại"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Lưu thành mẫu</span>
+              </button>
+            )}
             {isEditing && task && canCreateTask(currentUser) && (
               <button
                 type="button"
@@ -372,6 +450,43 @@ export function TaskModal({
                   >
                     + {tpl.label}
                   </button>
+                ))}
+                {customTemplates.map((tpl) => (
+                  <span
+                    key={tpl.id}
+                    className="inline-flex items-center overflow-hidden rounded-lg border border-indigo-200 bg-indigo-50/70 dark:border-indigo-800 dark:bg-indigo-950/50"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!title.trim()) setTitle(tpl.label);
+                        setPriority(tpl.priority);
+                        setEstimatedHours(
+                          tpl.estimatedHours != null ? String(tpl.estimatedHours) : ''
+                        );
+                        setRecurrence(tpl.recurrence ?? 'none');
+                        setTags((prev) => Array.from(new Set([...prev, ...tpl.tags])));
+                        setSubtasks(
+                          tpl.subtasks.map((st) => ({
+                            id: generateId('sub'),
+                            title: st,
+                            completed: false,
+                          }))
+                        );
+                      }}
+                      className="px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:text-indigo-300 dark:hover:bg-indigo-900/50"
+                    >
+                      ★ {tpl.label}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustomTemplate(tpl.id)}
+                      className="px-1.5 py-1 text-[11px] text-indigo-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60"
+                      title="Xóa mẫu này"
+                    >
+                      ×
+                    </button>
+                  </span>
                 ))}
               </div>
             )}
@@ -773,6 +888,84 @@ export function TaskModal({
                     </p>
                   )}
                 </div>
+
+                {/* Task Dependencies (Edit mode) */}
+                {isEditing && task && (
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+                    <label className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <Link2 className="h-3.5 w-3.5 text-amber-500" />
+                      Chờ việc tiền đề ({currentBlockers.length})
+                    </label>
+                    {currentBlockers.length > 0 && (
+                      <div className="space-y-1">
+                        {currentBlockers.map((bid) => {
+                          const blocker = tasks.find((t) => t.id === bid);
+                          if (!blocker) return null;
+                          const done = blocker.status === 'done';
+                          return (
+                            <div
+                              key={bid}
+                              className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1 text-[11px] dark:bg-slate-800"
+                            >
+                              <span
+                                className={`truncate font-medium ${
+                                  done
+                                    ? 'text-emerald-600 line-through dark:text-emerald-400'
+                                    : 'text-amber-700 dark:text-amber-300'
+                                }`}
+                              >
+                                {done ? '✓ ' : '⏳ '}
+                                {blocker.title}
+                              </span>
+                              {!readOnly && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTaskDependencies(
+                                      task.id,
+                                      currentBlockers.filter((id) => id !== bid)
+                                    )
+                                  }
+                                  className="text-slate-400 hover:text-rose-500"
+                                  title="Bỏ phụ thuộc"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {!readOnly && (
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          if (!e.target.value) return;
+                          setTaskDependencies(task.id, [
+                            ...currentBlockers,
+                            e.target.value,
+                          ]);
+                        }}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        <option value="">+ Thêm việc cần hoàn thành trước...</option>
+                        {tasks
+                          .filter(
+                            (t) =>
+                              t.id !== task.id &&
+                              !currentBlockers.includes(t.id)
+                          )
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.status === 'done' ? '✓ ' : ''}
+                              {t.title}
+                            </option>
+                          ))}
+                      </select>
+                    )}
+                  </div>
+                )}
 
                 {/* Time Tracker */}
                 {isEditing && task && (

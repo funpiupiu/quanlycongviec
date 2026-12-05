@@ -8,6 +8,7 @@ import {
   Circle,
   ClipboardCheck,
   FileText,
+  Link2,
   Pause,
   Play,
   Plus,
@@ -70,6 +71,7 @@ export function MyDayView({
     updateTask,
     moveTaskStatus,
     togglePinToday,
+    getUnresolvedBlockers,
   } = useApp();
 
   const { openModal: openPomodoro } = usePomodoro();
@@ -208,6 +210,7 @@ export function MyDayView({
     const isDone = task.status === 'done';
     const isRunning = activeTimer?.taskId === task.id;
     const doneSubs = task.subtasks.filter((s) => s.completed).length;
+    const unresolvedBlockers = getUnresolvedBlockers(task.id);
 
     return (
       <div
@@ -269,6 +272,15 @@ export function MyDayView({
                 <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">
                   <Repeat className="h-2.5 w-2.5" />
                   {RECURRENCE_META[task.recurrence].shortLabel}
+                </span>
+              )}
+              {unresolvedBlockers.length > 0 && (
+                <span
+                  className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                  title={`Đang chờ ${unresolvedBlockers.length} việc tiền đề hoàn thành`}
+                >
+                  <Link2 className="h-2.5 w-2.5" />
+                  Chờ {unresolvedBlockers.length} việc
                 </span>
               )}
               {task.dueDate && (

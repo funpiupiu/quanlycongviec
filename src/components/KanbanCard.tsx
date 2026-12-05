@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Calendar, CheckSquare, Lock, MessageSquare, Repeat, Star, Timer } from 'lucide-react';
+import { Calendar, CheckSquare, Link2, Lock, MessageSquare, Repeat, Star, Timer } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Task, TaskStatus } from '../types/task';
 import {
@@ -23,13 +23,21 @@ interface KanbanCardProps {
 }
 
 export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProps) {
-  const { projects, members, currentUser, activeTimer, moveTaskStatus } = useApp();
+  const {
+    projects,
+    members,
+    currentUser,
+    activeTimer,
+    moveTaskStatus,
+    getUnresolvedBlockers,
+  } = useApp();
   const project = projects.find((p) => p.id === task.projectId);
   const canMove = canMoveTask(currentUser, task, project);
   const canEdit = canEditTask(currentUser, task, project);
   const isTimerRunning = activeTimer?.taskId === task.id;
   const loggedMins = task.loggedMinutes ?? 0;
   const isMitToday = task.pinnedTodayDate === toISODate(new Date());
+  const unresolvedBlockers = getUnresolvedBlockers(task.id);
 
   const {
     attributes,
@@ -172,6 +180,15 @@ export function KanbanCard({ task, onSelect, isOverlay = false }: KanbanCardProp
             >
               <Repeat className="h-2.5 w-2.5" />
               {RECURRENCE_META[task.recurrence].shortLabel}
+            </span>
+          )}
+          {unresolvedBlockers.length > 0 && (
+            <span
+              className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+              title={`Đang chờ ${unresolvedBlockers.length} việc tiền đề hoàn thành`}
+            >
+              <Link2 className="h-2.5 w-2.5" />
+              Chờ {unresolvedBlockers.length}
             </span>
           )}
           {(loggedMins > 0 || isTimerRunning) && (
