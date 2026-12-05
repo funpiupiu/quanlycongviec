@@ -54,15 +54,47 @@ import {
 interface TaskModalProps {
   task?: Task | null;
   initialStatus?: TaskStatus;
+  initialPriority?: TaskPriority;
   initialStartDate?: string | null;
   initialDueDate?: string | null;
   initialProjectId?: string;
   onClose: () => void;
 }
 
+const TASK_TEMPLATES: Array<{
+  label: string;
+  priority: TaskPriority;
+  estimatedHours: number;
+  tags: string[];
+  subtasks: string[];
+}> = [
+  {
+    label: 'Họp & Chốt việc',
+    priority: 'medium',
+    estimatedHours: 1,
+    tags: ['Họp'],
+    subtasks: ['Chuẩn bị nội dung họp', 'Ghi biên bản & chốt đầu việc', 'Gửi tóm tắt cho nhóm'],
+  },
+  {
+    label: 'Triển khai tính năng',
+    priority: 'high',
+    estimatedHours: 4,
+    tags: ['Frontend', 'Backend'],
+    subtasks: ['Phân tích yêu cầu', 'Code & xử lý edge-case', 'Kiểm thử & đẩy lên hệ thống'],
+  },
+  {
+    label: 'Kiểm tra & Fix lỗi',
+    priority: 'urgent',
+    estimatedHours: 2,
+    tags: ['Khẩn cấp'],
+    subtasks: ['Tái hiện lỗi', 'Tìm nguyên nhân & sửa', 'Xác minh lại trên bản live'],
+  },
+];
+
 export function TaskModal({
   task,
   initialStatus = 'todo',
+  initialPriority = 'medium',
   initialStartDate = null,
   initialDueDate = null,
   initialProjectId,
@@ -93,7 +125,9 @@ export function TaskModal({
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description ?? '');
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? initialStatus);
-  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'medium');
+  const [priority, setPriority] = useState<TaskPriority>(
+    task?.priority ?? initialPriority
+  );
   const [projectId, setProjectId] = useState<string>(
     task?.projectId ?? defaultProject?.id ?? ''
   );
@@ -310,6 +344,35 @@ export function TaskModal({
                 <span>
                   Bạn chỉ có thể thao tác trên nhiệm vụ được giao cho mình. Chỉ Quản trị viên hoặc Chủ dự án mới chỉnh sửa được công việc của người khác.
                 </span>
+              </div>
+            )}
+            {!isEditing && !readOnly && (
+              <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  Mẫu nhanh:
+                </span>
+                {TASK_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => {
+                      if (!title.trim()) setTitle(tpl.label);
+                      setPriority(tpl.priority);
+                      setEstimatedHours(String(tpl.estimatedHours));
+                      setTags((prev) => Array.from(new Set([...prev, ...tpl.tags])));
+                      setSubtasks(
+                        tpl.subtasks.map((st) => ({
+                          id: generateId('sub'),
+                          title: st,
+                          completed: false,
+                        }))
+                      );
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    + {tpl.label}
+                  </button>
+                ))}
               </div>
             )}
             <fieldset disabled={readOnly} className="grid grid-cols-1 gap-6 lg:grid-cols-3">

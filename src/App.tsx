@@ -5,6 +5,7 @@ import { CalendarView } from './components/CalendarView';
 import { CommandPalette } from './components/CommandPalette';
 import { DailyReviewModal } from './components/DailyReviewModal';
 import { DashboardView } from './components/DashboardView';
+import { EisenhowerView } from './components/EisenhowerView';
 import { FilterBar } from './components/FilterBar';
 import { Header } from './components/Header';
 import { KanbanView } from './components/KanbanView';
@@ -22,13 +23,14 @@ import { TimelineView } from './components/TimelineView';
 import { ToastContainer } from './components/ToastContainer';
 import { AppProvider, useApp } from './context/AppContext';
 import { PomodoroProvider, usePomodoro } from './context/PomodoroContext';
-import type { Member, Project, Task, TaskStatus } from './types/task';
+import type { Member, Project, Task, TaskPriority, TaskStatus } from './types/task';
 import { canCreateTask, canUseAI } from './utils/permissions';
 
 interface TaskModalState {
   open: boolean;
   task?: Task | null;
   initialStatus?: TaskStatus;
+  initialPriority?: TaskPriority;
   initialStartDate?: string | null;
   initialDueDate?: string | null;
 }
@@ -198,6 +200,20 @@ function WorkspaceShell() {
           {activeView === 'list' && (
             <ListView onSelectTask={(task) => setTaskModal({ open: true, task })} />
           )}
+          {activeView === 'eisenhower' && (
+            <EisenhowerView
+              onSelectTask={(task) => setTaskModal({ open: true, task })}
+              onCreateTaskInPriority={(priority, dueDate) =>
+                setTaskModal({
+                  open: true,
+                  task: null,
+                  initialStatus: 'todo',
+                  initialPriority: priority,
+                  initialDueDate: dueDate,
+                })
+              }
+            />
+          )}
           {activeView === 'timeline' && (
             <TimelineView onSelectTask={(task) => setTaskModal({ open: true, task })} />
           )}
@@ -261,6 +277,7 @@ function WorkspaceShell() {
         <TaskModal
           task={activeModalTask}
           initialStatus={taskModal.initialStatus}
+          initialPriority={taskModal.initialPriority}
           initialStartDate={taskModal.initialStartDate}
           initialDueDate={taskModal.initialDueDate}
           onClose={() => setTaskModal({ open: false })}

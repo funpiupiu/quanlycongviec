@@ -45,6 +45,7 @@ const VIEW_TITLES: Record<ViewMode, string> = {
   dashboard: 'Tổng quan hiệu suất',
   kanban: 'Bảng Kanban',
   list: 'Danh sách công việc',
+  eisenhower: 'Ma trận ưu tiên Eisenhower',
   timeline: 'Timeline — Lộ trình công việc',
   calendar: 'Lịch biểu công việc',
   members: 'Quản lý thành viên',

@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderKanban,
+  Grid2x2,
   LayoutDashboard,
   ListTodo,
   LogOut,
@@ -195,6 +196,17 @@ export function CommandPalette({
         icon: <ListTodo className="h-4 w-4 text-slate-500" />,
         onRun: () => {
           setActiveView('list');
+          onClose();
+        },
+      },
+      {
+        id: 'act_view_eisenhower',
+        group: 'Điều hướng',
+        label: 'Mở Ma trận ưu tiên (Eisenhower)',
+        subtitle: '4 ô: Làm ngay • Lên lịch • Giao việc • Để sau',
+        icon: <Grid2x2 className="h-4 w-4 text-rose-500" />,
+        onRun: () => {
+          setActiveView('eisenhower');
           onClose();
         },
       },

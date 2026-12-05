@@ -9,6 +9,7 @@ export type ViewMode =
   | 'dashboard'
   | 'kanban'
   | 'list'
+  | 'eisenhower'
   | 'timeline'
   | 'calendar'
   | 'members';
